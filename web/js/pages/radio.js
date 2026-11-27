@@ -8,14 +8,13 @@ if (!document.querySelector('link[href="/css/radio.css"]')) {
 router.add('/radio', async ctx => {
   ctx.title('Онлайн-Радио');
   const root = h('div.stack');
-  ctx.mount(root);
 
   let st;
   try {
     st = await api.get('/api/radio/state');
   } catch (e) {
     root.replaceChildren(ui.empty(e.message || 'Не удалось загрузить радио'));
-    return;
+    return root;
   }
 
   const streamURL = `${location.origin}${st.stream_path || '/api/radio/stream.mp3'}`;
@@ -330,4 +329,6 @@ router.add('/radio', async ctx => {
     audio.removeAttribute('src');
     audio.load();
   });
+
+  return root;
 });

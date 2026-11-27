@@ -20,14 +20,13 @@ function b64ToBytes(b64) {
 router.add('/pixel', async ctx => {
   ctx.title('Пиксель-Баттл');
   const root = h('div.stack');
-  ctx.mount(root);
 
   let data;
   try {
     data = await api.get('/api/pixel/state');
   } catch (e) {
     root.replaceChildren(ui.empty(e.message || 'Не удалось загрузить холст'));
-    return;
+    return root;
   }
 
   const W = data.w || 128;
@@ -381,7 +380,7 @@ router.add('/pixel', async ctx => {
 
   root.replaceChildren(mainCard, leadersCard);
   renderFullCanvas();
-  requestAnimationFrame(resetView);
+  requestAnimationFrame(() => requestAnimationFrame(resetView));
 
   // Таймер кулдауна
   const cdTimer = setInterval(() => {
@@ -418,4 +417,6 @@ router.add('/pixel', async ctx => {
     clearTimeout(hideLastT);
     unsub();
   });
+
+  return root;
 });
