@@ -2,8 +2,10 @@ package extras
 
 import (
 	"math/rand"
+	"sort"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"dcms/internal/core"
 	"dcms/internal/model"
@@ -88,8 +90,65 @@ func registerMoney(a *core.App) {
 			"is_plus5":       oc > now,
 			"plus5_until":    oc,
 			"card":           cardOf(me.ID),
+			"holder":         me.Nick,
+			"card_since":     me.DateReg,
 		}
 		return c.JSON(out)
+	}, core.Auth)
+
+	// История операций по карте (переводы, обмены, траты на услуги)
+	a.GET("/api/money/history", func(c *core.Ctx) error {
+		me, err := c.Need()
+		if err != nil {
+			return err
+		}
+		filter := c.Q("filter")
+		rows := moneyTx.By("user", i(me.ID))
+		sort.Slice(rows, func(x, y int) bool { return rows[x].Created > rows[y].Created })
+
+		var totalIn, totalOut int64
+		items := make([]map[string]any, 0, len(rows))
+		for _, tx := range rows {
+			if tx.Currency == "coins" || tx.Currency == "" {
+				if tx.Amount > 0 {
+					totalIn += tx.Amount
+				} else if tx.Amount < 0 {
+					totalOut += -tx.Amount
+				}
+			}
+			if filter == "in" && tx.Amount <= 0 {
+				continue
+			}
+			if filter == "out" && tx.Kind != "transfer_out" {
+				continue
+			}
+			if filter == "services" && tx.Kind != "service" && tx.Kind != "exchange" {
+				continue
+			}
+			if len(items) >= 80 {
+				continue
+			}
+			row := map[string]any{
+				"id":       tx.ID,
+				"kind":     tx.Kind,
+				"amount":   tx.Amount,
+				"currency": tx.Currency,
+				"title":    tx.Title,
+				"note":     tx.Note,
+				"time":     tx.Created,
+			}
+			if tx.PeerID > 0 {
+				row["peer"] = a.Ref(tx.PeerID)
+			}
+			items = append(items, row)
+		}
+		return c.JSON(map[string]any{
+			"items":     items,
+			"total_in":  totalIn,
+			"total_out": totalOut,
+			"count":     len(rows),
+			"currency":  a.Cfg.Str("money_name"),
+		})
 	}, core.Auth)
 
 	// баллы → валюта (для VIP скидка 20%: 400 баллов вместо 500)
@@ -123,6 +182,7 @@ func registerMoney(a *core.App) {
 		if !ok {
 			return core.ErrBad("Недостаточно баллов")
 		}
+		logTx(me.ID, 0, "exchange", in.N, "coins", "Обмен баллов на монеты", "-"+i(cost)+" баллов")
 		return c.OK()
 	}, core.Auth)
 
@@ -152,18 +212,21 @@ func registerMoney(a *core.App) {
 		}
 		until := core.Now() + in.Stav*86400
 		a.T.UserSet.Update(s.ID, func(x *model.UserSet) { x.Ocenka = until })
+		logTx(me.ID, 0, "service", -in.Stav, "coins", "Услуга «Оценка 5+»", i(in.Stav)+" дн.")
 		return c.OK()
 	}, core.Auth)
 
-	// перевод по номеру карты
+	// перевод по номеру карты (монеты или баллы, с комментарием)
 	a.POST("/api/money/transfer", func(c *core.Ctx) error {
 		me, err := c.Need()
 		if err != nil {
 			return err
 		}
 		var in struct {
-			Card   string `json:"card"`
-			Amount int64  `json:"amount"`
+			Card     string `json:"card"`
+			Amount   int64  `json:"amount"`
+			Currency string `json:"currency"` // coins | balls
+			Note     string `json:"note"`
 		}
 		if err := c.Bind(&in); err != nil {
 			return err
@@ -182,15 +245,42 @@ func registerMoney(a *core.App) {
 			return core.ErrBad("Получатель с такой картой не найден")
 		}
 		if dst.IDUser == me.ID {
-			return core.ErrBad("Нельзя переводить монеты самому себе")
+			return core.ErrBad("Нельзя переводить самому себе")
 		}
 		if in.Amount <= 0 {
 			return core.ErrBad("Введите сумму больше нуля")
+		}
+		note := strings.TrimSpace(in.Note)
+		if utf8.RuneCountInString(note) > 120 {
+			note = string([]rune(note)[:120])
+		}
+		curType := in.Currency
+		if curType != "balls" {
+			curType = "coins"
+		}
+		if curType == "balls" {
+			okSpend := false
+			a.T.Users.Update(me.ID, func(u *model.User) {
+				if u.Balls >= in.Amount {
+					u.Balls -= in.Amount
+					okSpend = true
+				}
+			})
+			if !okSpend {
+				return core.ErrBad("Недостаточно баллов на вашем счету")
+			}
+			a.T.Users.Update(dst.IDUser, func(u *model.User) { u.Balls += in.Amount })
+			logTx(me.ID, dst.IDUser, "transfer_out", -in.Amount, "balls", "Перевод баллов по карте", note)
+			logTx(dst.IDUser, me.ID, "transfer_in", in.Amount, "balls", "Входящий перевод баллов", note)
+			a.Notify(me.ID, dst.IDUser, "money_in", in.Amount, false)
+			return c.OK()
 		}
 		if !spend(a, me.ID, in.Amount) {
 			return core.ErrBad("Недостаточно средств на вашем счету")
 		}
 		a.T.Users.Update(dst.IDUser, func(u *model.User) { u.Money += in.Amount })
+		logTx(me.ID, dst.IDUser, "transfer_out", -in.Amount, "coins", "Перевод по карте", note)
+		logTx(dst.IDUser, me.ID, "transfer_in", in.Amount, "coins", "Входящий перевод по карте", note)
 		a.Notify(me.ID, dst.IDUser, "money_in", in.Amount, false)
 		return c.OK()
 	}, core.Auth)
