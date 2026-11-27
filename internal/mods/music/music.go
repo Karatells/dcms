@@ -40,6 +40,22 @@ var (
 	playlistsT *store.Table[Playlist, *Playlist]
 )
 
+// AllTracks возвращает все треки музыкальной библиотеки.
+func AllTracks() []Track {
+	if tracksT == nil {
+		return nil
+	}
+	return tracksT.All()
+}
+
+// GetTrack возвращает трек по ID.
+func GetTrack(id int64) (Track, bool) {
+	if tracksT == nil {
+		return Track{}, false
+	}
+	return tracksT.Get(id)
+}
+
 func i(n int64) string { return store.I(n) }
 
 func trackFile(a *core.App, id int64, ext string) string {

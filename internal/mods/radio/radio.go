@@ -21,20 +21,9 @@ import (
 
 	"dcms/internal/core"
 	"dcms/internal/model"
+	"dcms/internal/mods/music"
 	"dcms/internal/store"
 )
-
-// TrackRef — зеркало полей music_tracks для чтения библиотеки музыки.
-type TrackRef struct {
-	store.Base
-	UserID  int64  `json:"user_id"`
-	Title   string `json:"title"`
-	Artist  string `json:"artist"`
-	Ext     string `json:"ext"`
-	Size    int64  `json:"size"`
-	Plays   int64  `json:"plays"`
-	Created int64  `json:"created"`
-}
 
 type QueueItem struct {
 	TrackID   int64  `json:"track_id"`
@@ -58,7 +47,6 @@ type streamListener struct {
 
 type radioEngine struct {
 	app        *core.App
-	tracksT    *store.Table[TrackRef, *TrackRef]
 	mu         sync.Mutex
 	listeners  map[*streamListener]struct{}
 	current    *QueueItem
@@ -159,8 +147,8 @@ func (e *radioEngine) pickNextTrackLocked() *QueueItem {
 		}
 	}
 	// 2. Иначе случайный трек из музыкальной библиотеки (избегая последних повторов)
-	all := e.tracksT.All()
-	var avail []TrackRef
+	all := music.AllTracks()
+	var avail []music.Track
 	for _, t := range all {
 		if _, err := os.Stat(e.trackFilePath(t.ID, t.Ext)); err == nil {
 			avail = append(avail, t)
@@ -169,7 +157,7 @@ func (e *radioEngine) pickNextTrackLocked() *QueueItem {
 	if len(avail) == 0 {
 		return nil
 	}
-	var fresh []TrackRef
+	var fresh []music.Track
 	for _, t := range avail {
 		recent := false
 		for _, lid := range e.lastIDs {
@@ -344,10 +332,8 @@ func makeICYMetaBlock(title string) []byte {
 }
 
 func Register(a *core.App) {
-	tracksT := store.NewTable[TrackRef](a.DB, "music_tracks")
 	eng = &radioEngine{
 		app:       a,
-		tracksT:   tracksT,
 		listeners: map[*streamListener]struct{}{},
 		skipVotes: map[int64]bool{},
 		skipCh:    make(chan struct{}, 1),
@@ -460,7 +446,7 @@ func Register(a *core.App) {
 		st := eng.stateLocked()
 		eng.mu.Unlock()
 
-		all := tracksT.All()
+		all := music.AllTracks()
 		sort.Slice(all, func(x, y int) bool { return all[x].Created > all[y].Created })
 		if len(all) > 60 {
 			all = all[:60]
@@ -493,7 +479,7 @@ func Register(a *core.App) {
 		if err := c.Bind(&in); err != nil {
 			return err
 		}
-		tr, ok := tracksT.Get(in.TrackID)
+		tr, ok := music.GetTrack(in.TrackID)
 		if !ok {
 			return core.ErrNotFound("Трек не найден")
 		}
