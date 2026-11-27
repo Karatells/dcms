@@ -162,7 +162,7 @@ async function drawSide() {
 
   // 2. Разделы и медиа (сообщества, клипы, музыка, форум, фото, файлы и др. из /api/menu)
   const mediaNav = h('nav.nav', h('div.nav-title', 'Разделы и медиа'));
-  const seenUrls = new Set(['/', '/feed', '/music', '/games', '/pet', '/arena', '/shop', '/quests', '/vip', '/mail', '/chats']);
+  const seenUrls = new Set(['/', '/feed', '/music', '/radio', '/games', '/pet', '/arena', '/pixel', '/shop', '/quests', '/vip', '/mail', '/chats']);
   const menuItems = (state.menu || []).filter(m => m.type !== 'razd');
   // Приоритетные разделы из /api/menu (Клипы, Сообщества) ставим первыми, затем Музыку, затем остальные
   const normUrl = url => (url || '').replace(/\/+$/, '') || '/';
@@ -178,6 +178,7 @@ async function drawSide() {
   });
   firstMenu.forEach(m => mediaNav.append(h('a', { href: m.url }, icon(menuIcon(m.icon), 18), m.name, m.count ? h('span.cnt', m.count) : null)));
   mediaNav.append(mk('/music', 'music', 'Музыка'));
+  mediaNav.append(mk('/radio', 'rss', 'Онлайн-Радио'));
   restMenu.slice(0, 3).forEach(m => mediaNav.append(h('a', { href: m.url }, icon(menuIcon(m.icon), 18), m.name, m.count ? h('span.cnt', m.count) : null)));
   parts.push(mediaNav);
 
@@ -185,6 +186,7 @@ async function drawSide() {
   parts.push(h('nav.nav', h('div.nav-title', 'Игры и бонусы'),
     u ? mk('/quests', 'award', 'Задания и бонусы') : null,
     mk('/arena', 'zap', 'Онлайн-Арена'),
+    mk('/pixel', 'grid', 'Пиксель-Баттл'),
     mk('/pet', 'heart', 'Тамагочи'),
     mk('/games', 'dice', 'Мини-игры'),
     mk('/shop', 'shopping-bag', 'Магазин рамок'),

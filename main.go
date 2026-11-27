@@ -31,7 +31,9 @@ import (
 	"dcms/internal/mods/music"
 	"dcms/internal/mods/oauth"
 	"dcms/internal/mods/pet"
+	"dcms/internal/mods/pixel"
 	"dcms/internal/mods/profile"
+	"dcms/internal/mods/radio"
 	"dcms/internal/mods/search"
 	"dcms/internal/mods/shorts"
 	"dcms/internal/mods/socialplus"
@@ -68,7 +70,7 @@ func main() {
 	// порядок важен только для зависимостей между таблицами; все модули независимы по маршрутам
 	for _, reg := range []func(*core.App){
 		account.Register, profile.Register, feeds.Register, chats.Register, extras.Register, forum.Register,
-		chatnews.Register, foto.Register, files.Register, content.Register, shorts.Register, stories.Register, groups.Register, socialplus.Register, gamify.Register, music.Register, oauth.Register, apps.Register, calls.Register, pet.Register, arena.Register, search.Register, admin.Register,
+		chatnews.Register, foto.Register, files.Register, content.Register, shorts.Register, stories.Register, groups.Register, socialplus.Register, gamify.Register, music.Register, oauth.Register, apps.Register, calls.Register, pet.Register, arena.Register, pixel.Register, radio.Register, search.Register, admin.Register,
 	} {
 		reg(a)
 	}
