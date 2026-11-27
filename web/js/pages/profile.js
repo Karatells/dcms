@@ -82,6 +82,27 @@ router.add('/id:id', async ctx => {
         h('span.ach-pill', { title: a.desc }, h('span.ach-em', a.emoji), h('span', a.title))))));
     }
 
+    // питомец пользователя (если заведён)
+    const petSlot = h('div');
+    out.push(petSlot);
+    api.get('/api/pet/user/' + u.id, null, { silent: true }).then(async r => {
+      if (!r || !r.pet) return;
+      const p = r.pet;
+      const { renderPetSVG } = await import('./pet.js');
+      const card = ui.section('Питомец', h('div.pad.pet-prof-card',
+        h('div.pet-prof-ava.room-' + (p.room || 'cozy') + (p.is_sleeping ? '.sleeping' : ''),
+          renderPetSVG(p.species, p.mood, p.accessory, p.stage, p.outfit)),
+        h('div.grow.stack-s',
+          h('div.row',
+            h('b', { style: { fontSize: '1.05rem' } }, (p.species_info?.emoji || '🐾') + ' ' + p.name),
+            h('span.badge', `Ур. ${p.level} · ${p.stage_title}`)),
+          h('div.small.muted', `${p.species_info?.name || p.species} · Возраст: ${p.age_days} дн. · Сытость ${p.hunger}% · Настроение ${p.happiness}%`),
+          h('div.row',
+            self ? ui.btn('Ухаживать', { ic: 'heart', small: true, kind: 'primary', href: '/pet' })
+              : ui.btn('Зайти в гости', { ic: 'heart', small: true, kind: 'primary', href: '/pet/' + u.id })))));
+      petSlot.replaceChildren(card);
+    }).catch(() => {});
+
     // анкета
     const i = d.info;
     const bday = i.day && i.month ? `${i.day} ${MONTHS[i.month - 1]}${i.year ? ' ' + i.year : ''}` : i.year ? String(i.year) : '';

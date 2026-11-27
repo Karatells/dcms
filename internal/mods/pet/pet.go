@@ -32,6 +32,7 @@ type Pet struct {
 	IsSleeping bool    `json:"is_sleeping"`
 	IsSick     bool    `json:"is_sick"`
 	Accessory  string  `json:"accessory"` // crown | hat | glasses | bow | scarf | headphones
+	Outfit     string  `json:"outfit"`    // hoodie | cape | kimono | tuxedo | spacesuit | armor
 	Room       string  `json:"room"`      // cozy | meadow | space | beach | cyber
 	InvJSON    string  `json:"inv_json"`  // JSON map[string]int (еда/аптечка)
 	OwnedJSON  string  `json:"owned_json"` // JSON []string (купленные аксессуары и фоны)
@@ -60,11 +61,13 @@ type speciesDef struct {
 	Emoji string `json:"emoji"`
 	Trait string `json:"trait"`
 	Color string `json:"color"`
+	VIP   bool   `json:"vip,omitempty"`
 }
 
 type shopItem struct {
 	ID       string `json:"id"`
-	Kind     string `json:"kind"` // food | acc | room
+	Kind     string `json:"kind"`     // food | acc | outfit | room
+	Currency string `json:"currency"` // balls | money
 	Name     string `json:"name"`
 	Emoji    string `json:"emoji"`
 	Price    int64  `json:"price"`
@@ -83,28 +86,39 @@ var speciesList = []speciesDef{
 	{ID: "fox", Name: "Лисёнок", Emoji: "🦊", Trait: "Находит больше баллов на прогулке", Color: "#f97316"},
 	{ID: "bunny", Name: "Кролик", Emoji: "🐰", Trait: "Дольше остаётся чистым", Color: "#ec4899"},
 	{ID: "robot", Name: "Кибер-бот", Emoji: "🤖", Trait: "Быстрее заряжается во сне", Color: "#6366f1"},
+	// Эксклюзивные VIP-персонажи
+	{ID: "unicorn", Name: "Единорог", Emoji: "🦄", Trait: "VIP: +30% XP и иммунитет к болезням", Color: "#c084fc", VIP: true},
+	{ID: "phoenix", Name: "Феникс", Emoji: "🔥", Trait: "VIP: 2× заряд энергии и +30% баллов на прогулке", Color: "#ef4444", VIP: true},
+	{ID: "astrocat", Name: "Космо-кот", Emoji: "🌌", Trait: "VIP: на 35% медленнее устаёт и голодает", Color: "#38bdf8", VIP: true},
 }
 
 var shopCatalog = []shopItem{
 	// Еда и зелья
-	{ID: "apple", Kind: "food", Name: "Сочное яблоко", Emoji: "🍎", Price: 8, Desc: "+22 сытости, +5 здоровья", Hunger: 22, Health: 5, XP: 5},
-	{ID: "pizza", Kind: "food", Name: "Пицца", Emoji: "🍕", Price: 16, Desc: "+40 сытости, +12 настроения", Hunger: 40, Happy: 12, XP: 8},
-	{ID: "sushi", Kind: "food", Name: "Сет суши", Emoji: "🍣", Price: 24, Desc: "+50 сытости, +20 настроения", Hunger: 50, Happy: 20, XP: 12},
-	{ID: "cake", Kind: "food", Name: "Праздничный торт", Emoji: "🍰", Price: 30, Desc: "+35 сытости, +35 настроения", Hunger: 35, Happy: 35, XP: 15},
-	{ID: "energy_drink", Kind: "food", Name: "Ягодный смузи", Emoji: "🥤", Price: 18, Desc: "+40 энергии, +10 настроения", Energy: 40, Happy: 10, XP: 8},
-	{ID: "medkit", Kind: "food", Name: "Витаминки", Emoji: "💊", Price: 15, Desc: "+50 здоровья, лечит болезнь", Health: 50, XP: 6},
+	{ID: "apple", Kind: "food", Currency: "balls", Name: "Сочное яблоко", Emoji: "🍎", Price: 8, Desc: "+22 сытости, +5 здоровья", Hunger: 22, Health: 5, XP: 5},
+	{ID: "pizza", Kind: "food", Currency: "balls", Name: "Пицца", Emoji: "🍕", Price: 16, Desc: "+40 сытости, +12 настроения", Hunger: 40, Happy: 12, XP: 8},
+	{ID: "sushi", Kind: "food", Currency: "balls", Name: "Сет суши", Emoji: "🍣", Price: 24, Desc: "+50 сытости, +20 настроения", Hunger: 50, Happy: 20, XP: 12},
+	{ID: "cake", Kind: "food", Currency: "balls", Name: "Праздничный торт", Emoji: "🍰", Price: 30, Desc: "+35 сытости, +35 настроения", Hunger: 35, Happy: 35, XP: 15},
+	{ID: "energy_drink", Kind: "food", Currency: "balls", Name: "Ягодный смузи", Emoji: "🥤", Price: 18, Desc: "+40 энергии, +10 настроения", Energy: 40, Happy: 10, XP: 8},
+	{ID: "medkit", Kind: "food", Currency: "balls", Name: "Витаминки", Emoji: "💊", Price: 15, Desc: "+50 здоровья, лечит болезнь", Health: 50, XP: 6},
+	// Одежда (за баллы и за монеты)
+	{ID: "hoodie", Kind: "outfit", Currency: "balls", Name: "Уютное худи", Emoji: "👕", Price: 75, Desc: "Стильная фиолетовая толстовка с карманом"},
+	{ID: "kimono", Kind: "outfit", Currency: "balls", Name: "Кимоно", Emoji: "🥋", Price: 110, Desc: "Восточное кимоно с красным поясом"},
+	{ID: "cape", Kind: "outfit", Currency: "balls", Name: "Королевский плащ", Emoji: "🧥", Price: 130, Desc: "Алый плащ с золотой застёжкой"},
+	{ID: "tuxedo", Kind: "outfit", Currency: "money", Name: "Смокинг", Emoji: "🤵", Price: 25, Desc: "Элегантный чёрный смокинг с бабочкой"},
+	{ID: "spacesuit", Kind: "outfit", Currency: "money", Name: "Скафандр", Emoji: "🚀", Price: 40, Desc: "Космический костюм исследователя"},
+	{ID: "armor", Kind: "outfit", Currency: "money", Name: "Золотая броня", Emoji: "⚔️", Price: 60, Desc: "Сияющие рыцарские доспехи"},
 	// Аксессуары
-	{ID: "bow", Kind: "acc", Name: "Бантик", Emoji: "🎀", Price: 40, Desc: "Милый красный бантик"},
-	{ID: "glasses", Kind: "acc", Name: "Крутые очки", Emoji: "🕶️", Price: 60, Desc: "Стильные тёмные очки"},
-	{ID: "scarf", Kind: "acc", Name: "Уютный шарф", Emoji: "🧣", Price: 55, Desc: "Тёплый полосатый шарф"},
-	{ID: "headphones", Kind: "acc", Name: "Наушники", Emoji: "🎧", Price: 80, Desc: "Для любителей музыки"},
-	{ID: "hat", Kind: "acc", Name: "Цилиндр", Emoji: "🎩", Price: 95, Desc: "Элегантная шляпа"},
-	{ID: "crown", Kind: "acc", Name: "Корона", Emoji: "👑", Price: 160, Desc: "Королевский статус"},
+	{ID: "bow", Kind: "acc", Currency: "balls", Name: "Бантик", Emoji: "🎀", Price: 40, Desc: "Милый красный бантик"},
+	{ID: "glasses", Kind: "acc", Currency: "balls", Name: "Крутые очки", Emoji: "🕶️", Price: 60, Desc: "Стильные тёмные очки"},
+	{ID: "scarf", Kind: "acc", Currency: "balls", Name: "Уютный шарф", Emoji: "🧣", Price: 55, Desc: "Тёплый полосатый шарф"},
+	{ID: "headphones", Kind: "acc", Currency: "balls", Name: "Наушники", Emoji: "🎧", Price: 80, Desc: "Для любителей музыки"},
+	{ID: "hat", Kind: "acc", Currency: "balls", Name: "Цилиндр", Emoji: "🎩", Price: 95, Desc: "Элегантная шляпа"},
+	{ID: "crown", Kind: "acc", Currency: "money", Name: "Корона", Emoji: "👑", Price: 35, Desc: "Королевский статус"},
 	// Фоны комнат
-	{ID: "meadow", Kind: "room", Name: "Весенний луг", Emoji: "🌿", Price: 70, Desc: "Солнечная поляна и цветы"},
-	{ID: "beach", Kind: "room", Name: "Тропический пляж", Emoji: "🏖️", Price: 90, Desc: "Океан, пальмы и песок"},
-	{ID: "space", Kind: "room", Name: "Космос", Emoji: "🌌", Price: 120, Desc: "Звёзды, планеты и туманность"},
-	{ID: "cyber", Kind: "room", Name: "Неоновый город", Emoji: "🌃", Price: 140, Desc: "Ночной кибер-мегаполис"},
+	{ID: "meadow", Kind: "room", Currency: "balls", Name: "Весенний луг", Emoji: "🌿", Price: 70, Desc: "Солнечная поляна и цветы"},
+	{ID: "beach", Kind: "room", Currency: "balls", Name: "Тропический пляж", Emoji: "🏖️", Price: 90, Desc: "Океан, пальмы и песок"},
+	{ID: "space", Kind: "room", Currency: "balls", Name: "Космос", Emoji: "🌌", Price: 120, Desc: "Звёзды, планеты и туманность"},
+	{ID: "cyber", Kind: "room", Currency: "money", Name: "Неоновый город", Emoji: "🌃", Price: 30, Desc: "Ночной кибер-мегаполис"},
 }
 
 var (
@@ -213,6 +227,9 @@ func addXP(p *Pet, amount int64) bool {
 	if amount <= 0 {
 		return false
 	}
+	if p.Species == "unicorn" {
+		amount = amount * 130 / 100
+	}
 	p.XP += amount
 	leveled := false
 	for p.XP >= xpForLevel(p.Level) {
@@ -249,11 +266,18 @@ func syncPetDecay(p *Pet) bool {
 	if p.Species == "bunny" {
 		hygieneRate *= 0.7
 	}
+	if p.Species == "astrocat" {
+		hungerRate *= 0.65
+		energyRate *= 0.65
+	}
 
 	if p.IsSleeping {
 		sleepGain := 22.0
 		if p.Species == "robot" {
 			sleepGain = 32.0
+		}
+		if p.Species == "phoenix" {
+			sleepGain = 44.0
 		}
 		p.Energy = clamp(p.Energy+hours*sleepGain, 0, 100)
 		p.Hunger = clamp(p.Hunger-hours*(hungerRate*0.5), 0, 100)
@@ -270,11 +294,13 @@ func syncPetDecay(p *Pet) bool {
 		p.Energy = clamp(p.Energy-hours*energyRate, 0, 100)
 	}
 
-	// Влияние запущенности на здоровье
+	// Влияние запущенности на здоровье (у VIP-единорога иммунитет к болезням)
 	if p.Hunger < 15 || p.Hygiene < 15 {
-		p.Health = clamp(p.Health-hours*3.0, 10, 100)
-		if p.Health < 45 {
-			p.IsSick = true
+		if p.Species != "unicorn" {
+			p.Health = clamp(p.Health-hours*3.0, 10, 100)
+			if p.Health < 45 {
+				p.IsSick = true
+			}
 		}
 	} else if p.Hunger > 60 && p.Hygiene > 60 && !p.IsSick {
 		p.Health = clamp(p.Health+hours*2.5, 0, 100)
@@ -333,6 +359,7 @@ func petView(a *core.App, p *Pet, includePrivate bool) map[string]any {
 		"is_sick":     p.IsSick,
 		"mood":        petMood(p),
 		"accessory":   p.Accessory,
+		"outfit":      p.Outfit,
 		"room":        p.Room,
 		"born_at":     p.BornAt,
 		"age_days":    ageDays,
@@ -404,6 +431,8 @@ func Register(a *core.App) {
 		return c.JSON(map[string]any{
 			"pet":     petData,
 			"balls":   me.Balls,
+			"money":   me.Money,
+			"is_vip":  me.VIPUntil > core.Now(),
 			"species": speciesList,
 			"shop":    shopCatalog,
 		})
@@ -428,6 +457,9 @@ func Register(a *core.App) {
 		sp, ok := findSpecies(strings.TrimSpace(in.Species))
 		if !ok {
 			return core.ErrBad("Выберите одного из доступных персонажей")
+		}
+		if sp.VIP && me.VIPUntil <= core.Now() {
+			return core.ErrForbidden("Этот эксклюзивный персонаж доступен только с VIP-статусом")
 		}
 		name := strings.TrimSpace(in.Name)
 		if name == "" {
@@ -637,7 +669,7 @@ func Register(a *core.App) {
 
 			roll := rand.Intn(5)
 			bonus := int64(0)
-			if p.Species == "fox" {
+			if p.Species == "fox" || p.Species == "phoenix" {
 				bonus = 8
 			}
 			switch roll {
@@ -733,7 +765,7 @@ func Register(a *core.App) {
 		})
 	}, core.Auth)
 
-	// ── Покупка в магазине питомца за баллы
+	// ── Покупка в магазине питомца за баллы или монеты
 	a.POST("/api/pet/shop/buy", func(c *core.Ctx) error {
 		me, err := c.Need()
 		if err != nil {
@@ -753,12 +785,17 @@ func Register(a *core.App) {
 		if !ok {
 			return core.ErrNotFound("Товар не найден")
 		}
-		if me.Balls < it.Price {
+		isMoney := it.Currency == "money"
+		if isMoney {
+			if me.Money < it.Price {
+				return core.ErrBad(fmt.Sprintf("Недостаточно монет (нужно %d, у вас %d)", it.Price, me.Money))
+			}
+		} else if me.Balls < it.Price {
 			return core.ErrBad(fmt.Sprintf("Недостаточно баллов (нужно %d, у вас %d)", it.Price, me.Balls))
 		}
 
 		owned := decodeOwned(p.OwnedJSON)
-		if it.Kind == "acc" || it.Kind == "room" {
+		if it.Kind == "acc" || it.Kind == "outfit" || it.Kind == "room" {
 			if hasOwned(owned, it.ID) {
 				return core.ErrBad("Этот предмет уже куплен")
 			}
@@ -767,6 +804,8 @@ func Register(a *core.App) {
 			p.OwnedJSON = string(b)
 			if it.Kind == "acc" {
 				p.Accessory = it.ID
+			} else if it.Kind == "outfit" {
+				p.Outfit = it.ID
 			} else {
 				p.Room = it.ID
 			}
@@ -776,16 +815,23 @@ func Register(a *core.App) {
 			p.InvJSON = encodeInv(inv)
 		}
 
-		a.T.Users.Update(me.ID, func(u *model.User) { u.Balls -= it.Price })
-		me.Balls -= it.Price
+		curLabel := "б."
+		if isMoney {
+			curLabel = "монет"
+			a.T.Users.Update(me.ID, func(u *model.User) { u.Money -= it.Price })
+			me.Money -= it.Price
+		} else {
+			a.T.Users.Update(me.ID, func(u *model.User) { u.Balls -= it.Price })
+			me.Balls -= it.Price
+		}
 		petsT.Update(p.ID, func(x *Pet) {
-			x.InvJSON, x.OwnedJSON, x.Accessory, x.Room = p.InvJSON, p.OwnedJSON, p.Accessory, p.Room
+			x.InvJSON, x.OwnedJSON, x.Accessory, x.Outfit, x.Room = p.InvJSON, p.OwnedJSON, p.Accessory, p.Outfit, p.Room
 		})
-		addLog(p.ID, it.Emoji, fmt.Sprintf("Куплено в магазине: %s (%d б.)", it.Name, it.Price))
-		return c.JSON(map[string]any{"pet": petView(a, p, true), "balls": me.Balls, "message": "Куплено: " + it.Name})
+		addLog(p.ID, it.Emoji, fmt.Sprintf("Куплено в магазине: %s (%d %s)", it.Name, it.Price, curLabel))
+		return c.JSON(map[string]any{"pet": petView(a, p, true), "balls": me.Balls, "money": me.Money, "message": "Куплено: " + it.Name})
 	}, core.Auth)
 
-	// ── Надеть аксессуар или сменить комнату
+	// ── Надеть аксессуар, одежду или сменить комнату
 	a.POST("/api/pet/equip", func(c *core.Ctx) error {
 		me, err := c.Need()
 		if err != nil {
@@ -796,8 +842,9 @@ func Register(a *core.App) {
 			return core.ErrNotFound("Сначала заведите питомца")
 		}
 		var in struct {
-			Acc  *string `json:"acc"`
-			Room *string `json:"room"`
+			Acc    *string `json:"acc"`
+			Outfit *string `json:"outfit"`
+			Room   *string `json:"room"`
 		}
 		if err := c.Bind(&in); err != nil {
 			return err
@@ -810,6 +857,13 @@ func Register(a *core.App) {
 			}
 			p.Accessory = v
 		}
+		if in.Outfit != nil {
+			v := strings.TrimSpace(*in.Outfit)
+			if v != "" && !hasOwned(owned, v) {
+				return core.ErrBad("Сначала купите эту одежду в магазине")
+			}
+			p.Outfit = v
+		}
 		if in.Room != nil {
 			v := strings.TrimSpace(*in.Room)
 			if v == "" {
@@ -820,7 +874,7 @@ func Register(a *core.App) {
 			}
 			p.Room = v
 		}
-		petsT.Update(p.ID, func(x *Pet) { x.Accessory, x.Room = p.Accessory, p.Room })
+		petsT.Update(p.ID, func(x *Pet) { x.Accessory, x.Outfit, x.Room = p.Accessory, p.Outfit, p.Room })
 		return c.JSON(map[string]any{"pet": petView(a, p, true)})
 	}, core.Auth)
 
