@@ -1,43 +1,13 @@
-/* Пиксель-Баттл (/pixel) */
-.px-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.px-head-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.px-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 600;
-  background: var(--bg-soft, rgba(128,128,128,.12));
-  color: var(--fg);
-}
-.px-pill.ready {
-  background: rgba(34, 197, 94, .16);
-  color: #16a34a;
-}
-.px-pill.wait {
-  background: rgba(245, 158, 11, .18);
-  color: #d97706;
-}
+/* Пиксель-Баттл (/pixel) — в единой дизайн-системе DCMS Social */
 .px-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-s);
+  background: color-mix(in srgb, var(--bg-sunken) 55%, transparent);
 }
 .px-tools {
   display: flex;
@@ -46,21 +16,21 @@
   gap: 6px;
 }
 .px-tools .btn.active {
-  background: var(--accent, #6366f1);
-  color: #fff;
-  border-color: var(--accent, #6366f1);
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
 }
 .px-viewport {
   position: relative;
   width: 100%;
-  height: min(64vh, 540px);
-  min-height: 320px;
+  height: min(62vh, 520px);
+  min-height: 300px;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--r-s);
   border: 1px solid var(--border);
   background:
-    repeating-conic-gradient(rgba(128,128,128,.08) 0% 25%, transparent 0% 50%) 0 0 / 20px 20px,
-    var(--bg-soft, #111827);
+    repeating-conic-gradient(color-mix(in srgb, var(--text) 6%, transparent) 0% 25%, transparent 0% 50%) 0 0 / 20px 20px,
+    var(--bg-sunken);
   touch-action: none;
   user-select: none;
   cursor: crosshair;
@@ -81,7 +51,7 @@
   height: 512px;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, .32);
+  box-shadow: var(--shadow-l);
   border-radius: 2px;
   background: #fff;
 }
@@ -90,7 +60,7 @@
   pointer-events: none;
   box-sizing: border-box;
   border: 1px solid rgba(0, 0, 0, .85);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .9);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .92);
   display: none;
 }
 .px-hud {
@@ -103,13 +73,14 @@
   pointer-events: none;
 }
 .px-hud-chip {
-  padding: 4px 9px;
+  padding: 4px 10px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: .78rem;
   font-weight: 600;
-  background: rgba(15, 23, 42, .82);
-  color: #f8fafc;
-  backdrop-filter: blur(6px);
+  background: color-mix(in srgb, var(--bg-card) 88%, transparent);
+  color: var(--text);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(8px);
 }
 .px-palette {
   display: grid;
@@ -125,7 +96,7 @@
 .px-swatch {
   aspect-ratio: 1;
   border-radius: 8px;
-  border: 2px solid rgba(128, 128, 128, .28);
+  border: 2px solid var(--border);
   cursor: pointer;
   transition: transform .12s ease, box-shadow .12s ease;
   padding: 0;
@@ -135,42 +106,18 @@
 }
 .px-swatch.active {
   transform: scale(1.12);
-  border-color: var(--fg);
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent, #6366f1);
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--accent);
 }
 .px-info-bar {
   margin-top: 10px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 13px;
+  font-size: .85rem;
   color: var(--muted);
 }
-.px-leaders {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.px-leader-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 6px 8px;
-  border-radius: 10px;
-  background: var(--bg-soft, rgba(128,128,128,.07));
-}
-.px-leader-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
 .px-rank {
-  width: 22px;
+  width: 24px;
   text-align: center;
   font-weight: 700;
   color: var(--muted);
+  flex: none;
 }

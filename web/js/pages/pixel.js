@@ -31,27 +31,25 @@ router.add('/pixel', async ctx => {
 
   const W = data.w || 128;
   const H = data.h || 128;
-  const DISPLAY_BASE = 512; // 4px на пиксель при zoom=1
+  const DISPLAY_BASE = 512;
   const CELL = DISPLAY_BASE / W;
   const palette = data.palette || [];
   const rgbPalette = palette.map(hexToRgb);
   let pixels = b64ToBytes(data.data);
   if (pixels.length !== W * H) pixels = new Uint8Array(W * H);
 
-  let selectedColor = 6; // ярко-красный по умолчанию
-  let tool = 'draw'; // 'draw' | 'pick' | 'info'
+  let selectedColor = 6;
+  let tool = 'draw';
   let cdUntil = data.cooldown_ms > 0 ? Date.now() + data.cooldown_ms : 0;
   let zoom = 1;
   let panX = -DISPLAY_BASE / 2;
   let panY = -DISPLAY_BASE / 2;
-  let hoverX = -1, hoverY = -1;
 
-  // Элементы интерфейса
-  const cdPill = h('span.px-pill.ready', 'Готов');
-  const onlinePill = h('span.px-pill', `🎨 Онлайн: ${Math.max(1, data.online || 1)}`);
+  const cdBadge = h('span.badge.ok', 'Готов');
+  const onlineBadge = h('span.badge.primary', `Онлайн: ${Math.max(1, data.online || 1)}`);
   const coordChip = h('div.px-hud-chip', 'Наведите на холст');
   const lastChip = h('div.px-hud-chip', { style: 'display:none' });
-  const infoText = h('span', data.is_vip
+  const infoText = h('div.px-info-bar', data.is_vip
     ? 'VIP-режим активен: пауза между пикселями всего 2 сек!'
     : 'Пауза между пикселями: 5 сек (с VIP — 2 сек). Тяните холст мышкой или пальцем, крутите колёсико для зума.');
 
@@ -125,18 +123,14 @@ router.add('/pixel', async ctx => {
   function updateCursor(pt) {
     if (!pt) {
       cursorBox.style.display = 'none';
-      hoverX = hoverY = -1;
       return;
     }
-    hoverX = pt.x;
-    hoverY = pt.y;
     cursorBox.style.display = 'block';
     cursorBox.style.left = (pt.x * CELL) + 'px';
     cursorBox.style.top = (pt.y * CELL) + 'px';
     coordChip.textContent = `X: ${pt.x}, Y: ${pt.y}`;
   }
 
-  // Палитра
   const swatchEls = [];
   const paletteEl = h('div.px-palette');
   palette.forEach((hex, idx) => {
@@ -157,10 +151,9 @@ router.add('/pixel', async ctx => {
   }
   selectColor(selectedColor);
 
-  // Кнопки инструментов
-  const btnDraw = h('button.btn.sm.active', { onclick: () => setTool('draw') }, '✏️ Кисть');
-  const btnPick = h('button.btn.sm', { onclick: () => setTool('pick') }, '💧 Пипетка');
-  const btnInfo = h('button.btn.sm', { onclick: () => setTool('info') }, 'ℹ️ Автор');
+  const btnDraw = h('button.btn.sm.active', { type: 'button', onclick: () => setTool('draw') }, '✏️ Кисть');
+  const btnPick = h('button.btn.sm', { type: 'button', onclick: () => setTool('pick') }, '💧 Пипетка');
+  const btnInfo = h('button.btn.sm', { type: 'button', onclick: () => setTool('info') }, 'ℹ️ Автор');
 
   function setTool(next) {
     tool = next;
@@ -186,22 +179,21 @@ router.add('/pixel', async ctx => {
           infoText.textContent = `Пиксель (${res.x}, ${res.y}): ещё не закрашен`;
         }
       } catch (e) {
-        ui.toast(e.message || 'Ошибка', 'err');
+        ui.toast(e.message || 'Ошибка', 'error');
       }
       return;
     }
 
     if (!state.user) {
-      ui.toast('Войдите в аккаунт, чтобы рисовать', 'err');
+      ui.toast('Войдите в аккаунт, чтобы рисовать', 'error');
       return;
     }
     const rem = cdUntil - Date.now();
     if (rem > 50) {
-      ui.toast(`Подождите ещё ${(rem / 1000).toFixed(1)} сек`, 'err');
+      ui.toast(`Подождите ещё ${(rem / 1000).toFixed(1)} сек`, 'error');
       return;
     }
 
-    // Оптимистичная отрисовка
     const prevColor = pixels[pt.y * W + pt.x];
     paintOne(pt.x, pt.y, selectedColor);
     try {
@@ -209,15 +201,14 @@ router.add('/pixel', async ctx => {
       if (res.cooldown_ms) cdUntil = Date.now() + res.cooldown_ms;
       if (res.ok === false) {
         paintOne(pt.x, pt.y, prevColor);
-        ui.toast(res.error || 'Подождите немного', 'err');
+        ui.toast(res.error || 'Подождите немного', 'error');
       }
     } catch (e) {
       paintOne(pt.x, pt.y, prevColor);
-      ui.toast(e.message || 'Не удалось поставить пиксель', 'err');
+      ui.toast(e.message || 'Не удалось поставить пиксель', 'error');
     }
   }
 
-  // Управление мышью и тачскрином (drag + pinch-to-zoom + click)
   const pointers = new Map();
   let dragging = false;
   let moved = false;
@@ -301,8 +292,7 @@ router.add('/pixel', async ctx => {
     const vr = viewport.getBoundingClientRect();
     const ax = e.clientX - vr.left - vr.width / 2;
     const ay = e.clientY - vr.top - vr.height / 2;
-    const factor = e.deltaY < 0 ? 1.2 : 1 / 1.2;
-    setZoom(zoom * factor, ax, ay);
+    setZoom(zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2), ax, ay);
   }, { passive: false });
 
   function downloadPNG() {
@@ -318,21 +308,18 @@ router.add('/pixel', async ctx => {
     a.click();
   }
 
-  // Топ художников
-  const leadersBox = h('div.px-leaders');
+  const leadersBox = h('div.list');
   function renderLeaders(list) {
     if (!list || !list.length) {
-      leadersBox.replaceChildren(h('div.muted', 'Пока никто не поставил ни одного пикселя. Станьте первым!'));
+      leadersBox.replaceChildren(h('div.pad.muted.small', 'Пока никто не поставил ни одного пикселя. Станьте первым!'));
       return;
     }
     leadersBox.replaceChildren(...list.map((item, idx) =>
-      h('div.px-leader-row',
-        h('div.px-leader-left',
-          h('span.px-rank', idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`),
-          item.user ? ui.avatar(item.user, 28) : null,
-          item.user ? ui.userLink(item.user) : h('span', 'Аноним'),
-        ),
-        h('span.badge', `${item.pixels} пкс.`),
+      h('div.list-item',
+        h('span.px-rank', idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`),
+        item.user ? ui.avatar(item.user, 32) : null,
+        h('div.main', item.user ? ui.userLink(item.user) : h('span', 'Аноним')),
+        h('span.badge.primary', `${item.pixels} пкс.`),
       ),
     ));
   }
@@ -340,6 +327,7 @@ router.add('/pixel', async ctx => {
 
   const adminClearBtn = state.user && state.user.level >= 2
     ? h('button.btn.sm.danger', {
+      type: 'button',
       onclick: async () => {
         if (!(await ui.confirm('Очистить весь холст Пиксель-Баттла?'))) return;
         await api.post('/api/pixel/clear');
@@ -347,60 +335,58 @@ router.add('/pixel', async ctx => {
     }, 'Очистить')
     : null;
 
-  const toolbar = h('div.px-toolbar',
-    h('div.px-tools', btnDraw, btnPick, btnInfo),
-    h('div.px-tools',
-      h('button.btn.sm', { onclick: () => setZoom(zoom / 1.35) }, '−'),
-      h('button.btn.sm', { onclick: resetView }, '1:1'),
-      h('button.btn.sm', { onclick: () => setZoom(zoom * 1.35) }, '+'),
-      h('button.btn.sm', { onclick: downloadPNG }, icon('download', 15), ' PNG'),
-      adminClearBtn,
+  const pageHead = h('div.page-head',
+    h('div',
+      h('h1', 'Пиксель-Баттл'),
+      h('div.muted.small', `Общий живой холст ${W}×${H} в реальном времени`),
     ),
+    h('div.row', onlineBadge, cdBadge),
   );
 
-  const mainCard = h('div.card',
-    h('div.px-head',
-      h('div',
-        h('h2', { style: 'margin:0' }, '🎨 Пиксель-Баттл'),
-        h('div.muted', { style: 'font-size:13px' }, `Общий живой холст ${W}×${H} в реальном времени`),
+  const canvasCard = h('div.card',
+    h('div.px-toolbar',
+      h('div.px-tools', btnDraw, btnPick, btnInfo),
+      h('div.px-tools',
+        h('button.btn.sm', { type: 'button', onclick: () => setZoom(zoom / 1.35) }, '−'),
+        h('button.btn.sm', { type: 'button', onclick: resetView }, '1:1'),
+        h('button.btn.sm', { type: 'button', onclick: () => setZoom(zoom * 1.35) }, '+'),
+        h('button.btn.sm', { type: 'button', onclick: downloadPNG }, icon('download', 15), 'PNG'),
+        adminClearBtn,
       ),
-      h('div.px-head-meta', onlinePill, cdPill),
     ),
-    h('div', { style: 'height:12px' }),
-    toolbar,
-    viewport,
-    paletteEl,
-    h('div.px-info-bar', infoText),
+    h('div.card-body',
+      viewport,
+      paletteEl,
+      infoText,
+    ),
   );
 
   const leadersCard = h('div.card',
-    h('h3', { style: 'margin:0 0 10px' }, '🏆 Топ художников'),
+    h('div.card-title', icon('award', 18), 'Топ художников'),
     leadersBox,
   );
 
-  root.replaceChildren(mainCard, leadersCard);
+  root.replaceChildren(pageHead, canvasCard, leadersCard);
   renderFullCanvas();
   requestAnimationFrame(() => requestAnimationFrame(resetView));
 
-  // Таймер кулдауна
   const cdTimer = setInterval(() => {
     const rem = cdUntil - Date.now();
     if (rem > 0) {
-      cdPill.className = 'px-pill wait';
-      cdPill.textContent = `⏳ ${(rem / 1000).toFixed(1)} с`;
+      cdBadge.className = 'badge warn';
+      cdBadge.textContent = `⏳ ${(rem / 1000).toFixed(1)} с`;
     } else {
-      cdPill.className = 'px-pill ready';
-      cdPill.textContent = '✅ Готов к рисованию';
+      cdBadge.className = 'badge ok';
+      cdBadge.textContent = 'Готов к рисованию';
     }
   }, 150);
 
-  // SSE подписка на холст
   let hideLastT = null;
   const unsub = events.join('pixel', (ev, d) => {
     if (ev === 'pixel_put' && d) {
       paintOne(d.x, d.y, d.color);
       if (d.nick) {
-        lastChip.textContent = `🎨 ${d.nick} → (${d.x}, ${d.y})`;
+        lastChip.textContent = `${d.nick} → (${d.x}, ${d.y})`;
         lastChip.style.display = 'block';
         clearTimeout(hideLastT);
         hideLastT = setTimeout(() => { lastChip.style.display = 'none'; }, 3000);

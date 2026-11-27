@@ -19,27 +19,26 @@ router.add('/radio', async ctx => {
 
   const streamURL = `${location.origin}${st.stream_path || '/api/radio/stream.mp3'}`;
   const playlistURL = st.playlist_path || '/api/radio/playlist.m3u';
-  let catalog = st.catalog || [];
+  const catalog = st.catalog || [];
   let myBalls = st.balls || 0;
   const canForceSkip = !!st.can_force_skip;
 
-  // HTML5 аудиоплеер
   const audio = new Audio();
   audio.preload = 'none';
   audio.volume = Number(localStorage.getItem('dcms_radio_vol') ?? 0.8);
   let listening = false;
 
-  // Элементы плеера
   const discEl = h('div.rd-disc');
-  const eqEl = h('div.rd-eq', h('span'), h('span'), h('span'), h('span'));
-  const liveBadge = h('span.rd-live-badge.idle', eqEl, h('span', 'Ожидание'));
-  const listenersBadge = h('span.badge', '🎧 0 слушателей');
-  const titleEl = h('h2.rd-track-title', 'Нажмите «Слушать», чтобы запустить эфир');
-  const artistEl = h('div.rd-track-artist', '');
-  const orderByEl = h('div.muted', { style: 'font-size:12px;margin-top:4px;display:none' });
+  const eqEl = h('span.rd-eq', h('span'), h('span'), h('span'), h('span'));
+  const liveLabel = h('span', 'Ожидание');
+  const liveBadge = h('span.badge', eqEl, liveLabel);
+  const listenersBadge = h('span.badge.primary', '🎧 0 слушателей');
+  const titleEl = h('div.rd-track-title', 'Нажмите «Слушать эфир», чтобы подключиться');
+  const artistEl = h('div.muted.small', '');
+  const orderByEl = h('div.small', { style: 'margin-top:4px;color:var(--accent);display:none' });
 
-  const playBtn = h('button.btn.primary.rd-play-btn', { onclick: togglePlay }, '▶ Слушать эфир');
-  const skipBtn = h('button.btn', { onclick: voteSkip }, '⏭ Пропустить');
+  const playBtn = h('button.btn.primary', { type: 'button', onclick: togglePlay }, icon('play', 16), 'Слушать эфир');
+  const skipBtn = h('button.btn', { type: 'button', onclick: voteSkip }, '⏭ Пропустить');
 
   const volInput = h('input', {
     type: 'range',
@@ -56,7 +55,7 @@ router.add('/radio', async ctx => {
   function setListeningUI(active) {
     listening = active;
     discEl.classList.toggle('spin', active);
-    playBtn.textContent = active ? '⏸ Остановить' : '▶ Слушать эфир';
+    playBtn.replaceChildren(icon(active ? 'pause2' : 'play', 16), active ? 'Остановить' : 'Слушать эфир');
   }
 
   async function togglePlay() {
@@ -71,36 +70,42 @@ router.add('/radio', async ctx => {
       audio.src = `${st.stream_path || '/api/radio/stream.mp3'}?t=${Date.now()}`;
       setListeningUI(true);
       await audio.play();
-    } catch (e) {
+    } catch {
       setListeningUI(false);
-      ui.toast('Не удалось подключиться к потоку. Проверьте, загружена ли музыка в раздел /music.', 'err');
+      ui.toast('Не удалось подключиться к потоку. Проверьте, загружена ли музыка в раздел /music.', 'error');
     }
   }
 
   audio.addEventListener('error', () => {
     if (listening) {
       setListeningUI(false);
-      ui.toast('Поток прервался. Возможно, в библиотеке /music пока нет треков.', 'err');
+      ui.toast('Поток прервался. Возможно, в библиотеке /music пока нет треков.', 'error');
     }
   });
 
   async function voteSkip() {
     if (!state.user) {
-      ui.toast('Войдите в аккаунт, чтобы голосовать за пропуск', 'err');
+      ui.toast('Войдите в аккаунт, чтобы голосовать за пропуск', 'error');
       return;
     }
     try {
       const r = await api.post('/api/radio/skip');
       if (r.state) applyState(r.state);
-      ui.toast(r.skipped ? 'Трек пропущен!' : 'Голос за пропуск учтён');
+      ui.toast(r.skipped ? 'Трек пропущен!' : 'Голос за пропуск учтён', 'success');
     } catch (e) {
-      ui.toast(e.message || 'Ошибка', 'err');
+      ui.toast(e.message || 'Ошибка', 'error');
     }
   }
 
-  // Блок внешнего плеера (VLC / AIMP / Winamp)
-  const urlInput = h('input.rd-ext-url', { type: 'text', readonly: true, value: streamURL, onclick: e => e.target.select() });
+  // Внешний плеер (VLC / AIMP / Winamp)
+  const urlInput = h('input.input.rd-ext-url', {
+    type: 'text',
+    readonly: true,
+    value: streamURL,
+    onclick: e => e.target.select(),
+  });
   const copyBtn = h('button.btn.sm', {
+    type: 'button',
     onclick: async () => {
       try {
         await navigator.clipboard.writeText(streamURL);
@@ -108,35 +113,36 @@ router.add('/radio', async ctx => {
         urlInput.select();
         document.execCommand('copy');
       }
-      ui.toast('Ссылка на MP3-поток скопирована!');
+      ui.toast('Ссылка на MP3-поток скопирована!', 'success');
     },
-  }, icon('copy', 15), ' Копировать');
+  }, icon('copy', 15), 'Копировать');
 
-  const m3uLink = h('a.btn.sm.primary', { href: playlistURL, download: 'dcms-radio.m3u' }, icon('download', 15), ' Скачать .m3u');
+  const m3uLink = h('a.btn.sm.primary', { href: playlistURL, download: 'dcms-radio.m3u' }, icon('download', 15), 'Скачать .m3u');
 
   const extCard = h('div.card',
-    h('div', { style: 'font-weight:700;font-size:15px' }, '📻 Слушать в VLC, AIMP, Winamp или другом плеере'),
-    h('div.muted', { style: 'font-size:13px;margin-top:4px' },
-      'Скачайте плейлист .m3u или вставьте прямую ссылку в любой MP3-плеер (в VLC: Медиа → Открыть URL). Названия треков передаются в плеер в реальном времени (ICY).'),
-    h('div.rd-ext-box', urlInput, copyBtn, m3uLink),
+    h('div.card-title', icon('rss', 17), 'Слушать в VLC, AIMP, Winamp и других плеерах'),
+    h('div.card-body',
+      h('div.muted.small', 'Скачайте плейлист .m3u или вставьте прямую ссылку в любой MP3-плеер (в VLC: Медиа → Открыть URL). Названия треков передаются в плеер автоматически (ICY).'),
+      h('div.rd-ext-box', urlInput, copyBtn, m3uLink),
+    ),
   );
 
-  // Очередь и заказ треков
-  const queueBox = h('div.rd-queue-list');
-  const ballsBadge = h('span.badge', `💰 Ваши баллы: ${myBalls}`);
-  const searchInput = h('input', { type: 'search', placeholder: 'Поиск трека по названию или исполнителю…', oninput: renderCatalog });
-  const catalogBox = h('div.rd-catalog-list');
+  // Очередь и каталог
+  const queueBox = h('div.list');
+  const ballsBadge = h('span.badge.primary', { style: 'margin-left:auto' }, `Баллы: ${myBalls}`);
+  const searchInput = h('input.input', { type: 'search', placeholder: 'Поиск трека по названию или исполнителю…', oninput: renderCatalog });
+  const catalogBox = h('div.list.rd-scroll');
 
   function renderQueue(q) {
     if (!q || !q.length) {
-      queueBox.replaceChildren(h('div.muted', { style: 'font-size:13px' }, 'Очередь заказов пуста — играет автодиджей из раздела «Музыка».'));
+      queueBox.replaceChildren(h('div.pad.muted.small', 'Очередь заказов пуста — играет автодиджей из раздела «Музыка».'));
       return;
     }
     queueBox.replaceChildren(...q.map((item, idx) =>
-      h('div.rd-row',
-        h('div.rd-row-info',
-          h('div.rd-row-title', `${idx + 1}. ${item.title || 'Без названия'}`),
-          h('div.rd-row-sub', `${item.artist || 'Неизвестный исполнитель'}${item.order_nick ? ' · заказал ' + item.order_nick : ''}`),
+      h('div.list-item',
+        h('div.main',
+          h('div.title', `${idx + 1}. ${item.title || 'Без названия'}`),
+          h('div.meta', `${item.artist || 'Неизвестный исполнитель'}${item.order_nick ? ' · заказал ' + item.order_nick : ''}`),
         ),
       ),
     ));
@@ -149,7 +155,7 @@ router.add('/radio', async ctx => {
       : catalog;
     if (!catalog.length) {
       catalogBox.replaceChildren(
-        h('div.muted', { style: 'font-size:13px' },
+        h('div.pad.muted.small',
           'В библиотеке пока нет треков. ',
           h('a', { href: '/music' }, 'Загрузите музыку в раздел «Музыка»'),
           ' — и она сразу зазвучит на радио!'),
@@ -157,28 +163,29 @@ router.add('/radio', async ctx => {
       return;
     }
     if (!list.length) {
-      catalogBox.replaceChildren(h('div.muted', { style: 'font-size:13px' }, 'Ничего не найдено'));
+      catalogBox.replaceChildren(h('div.pad.muted.small', 'Ничего не найдено'));
       return;
     }
     catalogBox.replaceChildren(...list.slice(0, 40).map(tr =>
-      h('div.rd-row',
-        h('div.rd-row-info',
-          h('div.rd-row-title', tr.title || 'Без названия'),
-          h('div.rd-row-sub', tr.artist || 'Неизвестный исполнитель'),
+      h('div.list-item',
+        h('div.main',
+          h('div.title', tr.title || 'Без названия'),
+          h('div.meta', tr.artist || 'Неизвестный исполнитель'),
         ),
         h('button.btn.sm', {
+          type: 'button',
           onclick: async () => {
-            if (!state.user) { ui.toast('Войдите в аккаунт для заказа трека', 'err'); return; }
+            if (!state.user) { ui.toast('Войдите в аккаунт для заказа трека', 'error'); return; }
             try {
               const r = await api.post('/api/radio/order', { track_id: tr.id });
               if (typeof r.balls === 'number') {
                 myBalls = r.balls;
-                ballsBadge.textContent = `💰 Ваши баллы: ${myBalls}`;
+                ballsBadge.textContent = `Баллы: ${myBalls}`;
               }
               if (r.state) applyState(r.state);
-              ui.toast(`Трек «${tr.title}» добавлен в очередь!`);
+              ui.toast(`Трек «${tr.title}» добавлен в очередь!`, 'success');
             } catch (e) {
-              ui.toast(e.message || 'Не удалось заказать трек', 'err');
+              ui.toast(e.message || 'Не удалось заказать трек', 'error');
             }
           },
         }, 'Заказать · 5 б.'),
@@ -206,7 +213,7 @@ router.add('/radio', async ctx => {
   function renderChat(list) {
     chatSeen.clear();
     if (!list || !list.length) {
-      chatLog.replaceChildren(h('div.muted', { style: 'font-size:13px;text-align:center;margin:auto' }, 'Чат эфира пока пуст. Передайте кому-нибудь привет!'));
+      chatLog.replaceChildren(h('div.muted.small.center', { style: 'margin:auto' }, 'Чат эфира пока пуст. Передайте кому-нибудь привет!'));
       return;
     }
     chatLog.replaceChildren(...list.map(m => {
@@ -224,7 +231,12 @@ router.add('/radio', async ctx => {
     chatLog.scrollTop = chatLog.scrollHeight;
   }
 
-  const chatInput = h('input', { type: 'text', maxlength: '300', placeholder: state.user ? 'Написать в чат эфира…' : 'Войдите, чтобы писать в чат', disabled: !state.user });
+  const chatInput = h('input.input', {
+    type: 'text',
+    maxlength: '300',
+    placeholder: state.user ? 'Написать в чат эфира…' : 'Войдите, чтобы писать в чат',
+    disabled: !state.user,
+  });
   const chatForm = h('form.rd-chat-form', {
     onsubmit: async e => {
       e.preventDefault();
@@ -236,7 +248,7 @@ router.add('/radio', async ctx => {
         const r = await api.post('/api/radio/chat', { text: txt });
         if (r.msg) appendChat(r.msg);
       } catch (err) {
-        ui.toast(err.message || 'Ошибка отправки', 'err');
+        ui.toast(err.message || 'Ошибка отправки', 'error');
       }
     },
   }, chatInput, h('button.btn.primary.sm', { type: 'submit', disabled: !state.user }, 'Отправить'));
@@ -244,9 +256,9 @@ router.add('/radio', async ctx => {
   function applyState(s) {
     if (!s) return;
     const isLive = !!s.playing && !!s.current;
-    liveBadge.className = isLive ? 'rd-live-badge' : 'rd-live-badge idle';
+    liveBadge.className = isLive ? 'badge danger' : 'badge';
     eqEl.classList.toggle('live', isLive);
-    liveBadge.lastChild.textContent = isLive ? 'В ЭФИРЕ' : 'Ожидание слушателей';
+    liveLabel.textContent = isLive ? 'В ЭФИРЕ' : 'Ожидание';
     const cnt = s.listeners || 0;
     listenersBadge.textContent = `🎧 ${cnt} ${cnt === 1 ? 'слушатель' : cnt >= 2 && cnt <= 4 ? 'слушателя' : 'слушателей'}`;
 
@@ -273,11 +285,18 @@ router.add('/radio', async ctx => {
     renderQueue(s.queue);
   }
 
-  const playerCard = h('div.card',
+  const pageHead = h('div.page-head',
+    h('div',
+      h('h1', 'Онлайн-Радио'),
+      h('div.muted.small', 'Живой MP3-эфир соцсети — слушайте на сайте или в VLC / AIMP'),
+    ),
+    h('div.row', liveBadge, listenersBadge),
+  );
+
+  const playerCard = h('div.card.pad',
     h('div.rd-hero',
       discEl,
       h('div.rd-meta',
-        h('div.rd-status-row', liveBadge, listenersBadge),
         titleEl,
         artistEl,
         orderByEl,
@@ -291,24 +310,20 @@ router.add('/radio', async ctx => {
   );
 
   const orderCard = h('div.card',
-    h('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px' },
-      h('h3', { style: 'margin:0' }, '🎵 Очередь и заказ треков'),
-      state.user ? ballsBadge : null,
-    ),
+    h('div.card-title', icon('music', 17), 'Очередь и заказ треков', state.user ? ballsBadge : null),
     queueBox,
-    h('div', { style: 'height:12px' }),
-    searchInput,
-    h('div', { style: 'height:8px' }),
+    h('div.pad', { style: 'border-top:1px solid var(--border-s);padding-bottom:8px' }, searchInput),
     catalogBox,
   );
 
   const chatCard = h('div.card',
-    h('h3', { style: 'margin:0 0 8px' }, '💬 Чат эфира'),
+    h('div.card-title', icon('message-circle', 17), 'Чат эфира'),
     chatLog,
     chatForm,
   );
 
   root.replaceChildren(
+    pageHead,
     playerCard,
     extCard,
     h('div.rd-grid', orderCard, chatCard),
