@@ -162,7 +162,7 @@ async function drawSide() {
 
   // 2. Разделы и медиа (сообщества, клипы, музыка, форум, фото, файлы и др. из /api/menu)
   const mediaNav = h('nav.nav', h('div.nav-title', 'Разделы и медиа'));
-  const seenUrls = new Set(['/', '/feed', '/music', '/games', '/pet', '/shop', '/quests', '/vip', '/mail', '/chats']);
+  const seenUrls = new Set(['/', '/feed', '/music', '/games', '/pet', '/arena', '/shop', '/quests', '/vip', '/mail', '/chats']);
   const menuItems = (state.menu || []).filter(m => m.type !== 'razd');
   // Приоритетные разделы из /api/menu (Клипы, Сообщества) ставим первыми, затем Музыку, затем остальные
   const normUrl = url => (url || '').replace(/\/+$/, '') || '/';
@@ -184,6 +184,7 @@ async function drawSide() {
   // 3. Активность, игры и бонусы
   parts.push(h('nav.nav', h('div.nav-title', 'Игры и бонусы'),
     u ? mk('/quests', 'award', 'Задания и бонусы') : null,
+    mk('/arena', 'zap', 'Онлайн-Арена'),
     mk('/pet', 'heart', 'Тамагочи'),
     mk('/games', 'dice', 'Мини-игры'),
     mk('/shop', 'shopping-bag', 'Магазин рамок'),
