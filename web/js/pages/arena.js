@@ -1,7 +1,7 @@
 // Многопользовательская Онлайн-Арена (/arena и /arena/:id):
 // 1) Арена Захвата (territory, 2–6 игроков, 60 сек)
 // 2) Бомбер-Арена (bomber, 2–4 игрока, выживание)
-import { h, api, ui, router, state, icon, fmt, events } from '../core.js';
+import { h, api, ui, router, state, icon, fmt, events, bus } from '../core.js';
 
 if (!document.querySelector('link[href="/css/arena.css"]')) {
   document.head.append(h('link', { rel: 'stylesheet', href: '/css/arena.css' }));
@@ -110,8 +110,12 @@ router.add('/arena/:id', async ctx => {
 
   let room = (await api.get('/api/arena/rooms/' + roomID)).room;
   let lastDirSent = '';
+  let lastHudSig = '';
+  let lastStateAt = Date.now();
+  let renderPos = {}; // slot -> { x, y } для плавной 60fps интерполяции
   let particles = [];
   let rafId = 0;
+  let syncIv = null;
 
   const host = h('div.stack');
   const hudEl = h('div.arena-hud');
@@ -122,14 +126,18 @@ router.add('/arena/:id', async ctx => {
 
   const sendInput = (dir, bomb = false) => {
     if (!room || room.status !== 'playing') return;
-    if (!bomb && dir && dir === lastDirSent && room.mode === 'territory') return;
+    if (!bomb && dir && dir === lastDirSent) return;
     if (dir) lastDirSent = dir;
-    api.post(`/api/arena/rooms/${roomID}/input`, { dir: dir || '', bomb: !!bomb }, { silent: true }).catch(() => {});
+    fetch(`/api/arena/rooms/${roomID}/input`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-DCMS': '1' },
+      body: JSON.stringify({ dir: dir || '', bomb: !!bomb }),
+    }).catch(() => {});
   };
 
   // Клавиатура (WASD / стрелки / Space)
   const onKeyDown = e => {
-    if (!room || room.status !== 'playing') return;
+    if (!room || room.status !== 'playing' || e.repeat) return;
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     const map = {
@@ -150,6 +158,7 @@ router.add('/arena/:id', async ctx => {
   const onKeyUp = e => {
     if (!room || room.status !== 'playing' || room.mode !== 'bomber') return;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
+      lastDirSent = '';
       sendInput('stop', false);
     }
   };
@@ -172,9 +181,9 @@ router.add('/arena/:id', async ctx => {
     sx = e.touches[0].clientX; sy = e.touches[0].clientY;
   }, { passive: false });
 
-  // Подписка на реалтайм SSE-топик комнаты
-  const unsub = events.join('arena:' + roomID, (ev, data) => {
-    if (ev !== 'arena_state' || !data || data.id !== roomID) return;
+  const applyRoomState = data => {
+    if (!data || data.id !== roomID) return;
+    lastStateAt = Date.now();
     const prevStatus = room.status;
     room = data;
     if (room.bursts && room.bursts.length) {
@@ -188,11 +197,34 @@ router.add('/arena/:id', async ctx => {
     }
     if (prevStatus !== room.status) {
       lastDirSent = '';
+      lastHudSig = '';
+      renderPos = {};
+      renderLayout();
+    } else if (room.status === 'lobby') {
       renderLayout();
     } else {
       updateHUD();
     }
+  };
+
+  // Подписка на топик комнаты + личный канал SSE (гарантия получения финиша)
+  const unsubTopic = events.join('arena:' + roomID, (ev, data) => {
+    if (ev === 'arena_state') applyRoomState(data);
   });
+  const unsubPersonal = bus.on('sse:arena_state', applyRoomState);
+
+  // Fallback-синхронизация (если SSE задержался или матч закончился)
+  syncIv = setInterval(async () => {
+    if (!room || room.status === 'finished') return;
+    const stale = Date.now() - lastStateAt > 1200;
+    const nearEnd = room.status === 'playing' && (room.time_left ?? 99) <= 2;
+    if (stale || nearEnd) {
+      try {
+        const r = await api.get('/api/arena/rooms/' + roomID, null, { silent: true });
+        if (r && r.room) applyRoomState(r.room);
+      } catch {}
+    }
+  }, 1500);
 
   // 60fps цикл отрисовки Canvas
   const drawFrame = () => {
@@ -285,10 +317,18 @@ router.add('/arena/:id', async ctx => {
       c2d.fillRect(px + 8, py + 8, cell - 16, cell - 16);
     }
 
-    // Игроки
+    // Игроки с плавной 60fps интерполяцией (lerp)
     for (const p of (room.players || [])) {
       if (!p.alive) continue;
-      const cx = (p.x + 0.5) * cell, cy = (p.y + 0.5) * cell;
+      let rp = renderPos[p.slot];
+      if (!rp || Math.hypot(p.x - rp.x, p.y - rp.y) > 3) {
+        rp = { x: p.x, y: p.y };
+        renderPos[p.slot] = rp;
+      } else {
+        rp.x += (p.x - rp.x) * 0.35;
+        rp.y += (p.y - rp.y) * 0.35;
+      }
+      const cx = (rp.x + 0.5) * cell, cy = (rp.y + 0.5) * cell;
       c2d.save();
       c2d.shadowColor = p.color;
       c2d.shadowBlur = 12;
@@ -323,7 +363,9 @@ router.add('/arena/:id', async ctx => {
   rafId = requestAnimationFrame(drawFrame);
 
   ctx.onLeave(() => {
-    unsub();
+    unsubTopic();
+    unsubPersonal();
+    if (syncIv) clearInterval(syncIv);
     cancelAnimationFrame(rafId);
     document.removeEventListener('keydown', onKeyDown);
     document.removeEventListener('keyup', onKeyUp);
@@ -331,6 +373,9 @@ router.add('/arena/:id', async ctx => {
 
   const updateHUD = () => {
     if (!room) return;
+    const sig = `${room.time_left}|` + (room.players || []).map(p => `${p.slot}:${p.alive}:${p.score}:${p.kills}`).join(',');
+    if (sig === lastHudSig) return;
+    lastHudSig = sig;
     const chips = (room.players || []).map(p => h('div.arena-chip' + (!p.alive ? '.dead' : ''), { style: { borderColor: p.color } },
       h('span.arena-dot', { style: { background: p.color } }),
       h('b', p.nick),

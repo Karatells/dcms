@@ -147,7 +147,7 @@ func (r *Room) stopLoop() {
 func (r *Room) snapshotLocked() map[string]any {
 	remSec := 0
 	if r.Status == "playing" {
-		remSec = int(math.Ceil(float64(r.MaxTicks-r.Tick) / 10.0))
+		remSec = int(math.Ceil(float64(r.MaxTicks-r.Tick) / 20.0))
 		if remSec < 0 {
 			remSec = 0
 		}
@@ -181,6 +181,14 @@ func (r *Room) broadcastLocked() {
 	r.Bursts = nil
 	if r.app != nil && r.app.Hub != nil {
 		r.app.Hub.Publish("arena:"+r.ID, "arena_state", snap)
+		// При смене статуса на finished дублируем напрямую каждому игроку, чтобы экран финиша гарантированно обновился
+		if r.Status == "finished" {
+			for _, p := range r.Players {
+				if !p.IsBot && p.UserID > 0 {
+					r.app.Hub.ToUser(p.UserID, "arena_state", snap)
+				}
+			}
+		}
 	}
 }
 
@@ -195,7 +203,7 @@ func (r *Room) initGameLocked() {
 
 	if r.Mode == "bomber" {
 		r.W, r.H = 13, 11
-		r.MaxTicks = 1200 // 120 сек
+		r.MaxTicks = 2400 // 120 сек при 20 тиках/сек
 		r.Grid = make([]int, r.W*r.H)
 		// Колонны на нечётных (x, y)
 		for y := 0; y < r.H; y++ {
@@ -240,7 +248,7 @@ func (r *Room) initGameLocked() {
 	} else {
 		// territory
 		r.W, r.H = 15, 15
-		r.MaxTicks = 600 // 60 сек
+		r.MaxTicks = 1200 // 60 сек при 20 тиках/сек
 		r.Grid = make([]int, r.W*r.H)
 		spawns := [][2]int{
 			{1, 1}, {r.W - 2, r.H - 2}, {r.W - 2, 1}, {1, r.H - 2},
@@ -273,7 +281,7 @@ func (r *Room) startLoop() {
 	r.mu.Unlock()
 
 	go func() {
-		ticker := time.NewTicker(100 * time.Millisecond)
+		ticker := time.NewTicker(50 * time.Millisecond) // 20 тиков/сек для низкой задержки
 		defer ticker.Stop()
 		for {
 			select {
@@ -304,8 +312,8 @@ func (r *Room) startLoop() {
 
 // ─────────────────────────────── ЛОГИКА 1: АРЕНА ЗАХВАТА (TERRITORY)
 func (r *Room) stepTerritoryLocked() {
-	// Спавн бонусов каждые 3.5 сек
-	if r.Tick%35 == 10 && len(r.Powerups) < 5 {
+	// Спавн бонусов каждые 3.5 сек (70 тиков)
+	if r.Tick%70 == 20 && len(r.Powerups) < 5 {
 		kinds := []string{"bomb", "turbo", "freeze", "star"}
 		for tries := 0; tries < 15; tries++ {
 			x, y := mrand.Intn(r.W), mrand.Intn(r.H)
@@ -321,17 +329,17 @@ func (r *Room) stepTerritoryLocked() {
 		if !p.Alive {
 			continue
 		}
-		if p.IsBot {
-			r.thinkTerritoryBotLocked(p)
-		}
-		stepInterval := 2
+		stepInterval := 3 // ~6.6 кл/сек
 		if r.Tick < p.TurboUntil {
-			stepInterval = 1
+			stepInterval = 2 // 10 кл/сек
 		} else if r.Tick < p.FreezeUntil {
-			stepInterval = 4
+			stepInterval = 6
 		}
 		if r.Tick-p.MoveTick < stepInterval {
 			continue
+		}
+		if p.IsBot {
+			r.thinkTerritoryBotLocked(p)
 		}
 		p.MoveTick = r.Tick
 		nx, ny := moveXY(p.X, p.Y, p.Dir)
@@ -356,12 +364,12 @@ func (r *Room) stepTerritoryLocked() {
 				}
 				r.Bursts = append(r.Bursts, Burst{X: p.X, Y: p.Y, Color: p.Color, Kind: "bomb"})
 			case "turbo":
-				p.TurboUntil = r.Tick + 50
+				p.TurboUntil = r.Tick + 100
 				r.Bursts = append(r.Bursts, Burst{X: p.X, Y: p.Y, Color: "#facc15", Kind: "turbo"})
 			case "freeze":
 				for _, other := range r.Players {
 					if other.Slot != p.Slot {
-						other.FreezeUntil = r.Tick + 35
+						other.FreezeUntil = r.Tick + 70
 					}
 				}
 				r.Bursts = append(r.Bursts, Burst{X: p.X, Y: p.Y, Color: "#38bdf8", Kind: "freeze"})
@@ -478,15 +486,15 @@ func (r *Room) stepBomberLocked() {
 		if p.WantBomb {
 			p.WantBomb = false
 			if r.countBombsBy(p.Slot) < p.MaxBombs && r.bombAt(p.X, p.Y) < 0 {
-				r.Bombs = append(r.Bombs, Bomb{X: p.X, Y: p.Y, Owner: p.Slot, Range: p.BombRange, Timer: 22})
+				r.Bombs = append(r.Bombs, Bomb{X: p.X, Y: p.Y, Owner: p.Slot, Range: p.BombRange, Timer: 44}) // 2.2 сек при 20 тиках/сек
 			}
 		}
 		if p.Dir == "stop" || p.Dir == "" {
 			continue
 		}
-		stepInterval := 2
+		stepInterval := 3
 		if r.Tick < p.TurboUntil {
-			stepInterval = 1
+			stepInterval = 2
 		}
 		if r.Tick-p.MoveTick < stepInterval {
 			continue
@@ -508,7 +516,7 @@ func (r *Room) stepBomberLocked() {
 						p.MaxBombs++
 					}
 				case "turbo":
-					p.TurboUntil = r.Tick + 80
+					p.TurboUntil = r.Tick + 160
 				}
 				r.Bursts = append(r.Bursts, Burst{X: p.X, Y: p.Y, Color: "#facc15", Kind: pw.Kind})
 			}
@@ -532,7 +540,7 @@ func (r *Room) stepBomberLocked() {
 
 func (r *Room) detonateBombLocked(b Bomb) {
 	addFlame := func(x, y int) {
-		r.Flames = append(r.Flames, Flame{X: x, Y: y, Timer: 5})
+		r.Flames = append(r.Flames, Flame{X: x, Y: y, Timer: 10}) // 0.5 сек при 20 тиках/сек
 		// Цепная реакция
 		if bi := r.bombAt(x, y); bi >= 0 {
 			r.Bombs[bi].Timer = 0
@@ -585,53 +593,111 @@ func (r *Room) detonateBombLocked(b Bomb) {
 	r.Bursts = append(r.Bursts, Burst{X: b.X, Y: b.Y, Color: "#f97316", Kind: "explode"})
 }
 
-func (r *Room) dangerCell(x, y int) bool {
+// dangerCellWith проверяет, попадёт ли клетка (x,y) под огонь существующих бомб (и опциональной гипотетической бомбы) с учётом стен.
+func (r *Room) dangerCellWith(x, y int, extra *Bomb) bool {
 	if r.flameAt(x, y) {
 		return true
 	}
-	for _, b := range r.Bombs {
+	checkBomb := func(b Bomb) bool {
+		if b.X == x && b.Y == y {
+			return true
+		}
 		if b.X == x && absInt(b.Y-y) <= b.Range {
+			step := 1
+			if y < b.Y {
+				step = -1
+			}
+			for cy := b.Y + step; cy != y; cy += step {
+				if r.Grid[cy*r.W+x] != 0 {
+					return false
+				}
+			}
 			return true
 		}
 		if b.Y == y && absInt(b.X-x) <= b.Range {
+			step := 1
+			if x < b.X {
+				step = -1
+			}
+			for cx := b.X + step; cx != x; cx += step {
+				if r.Grid[y*r.W+cx] != 0 {
+					return false
+				}
+			}
 			return true
 		}
+		return false
+	}
+	for _, b := range r.Bombs {
+		if checkBomb(b) {
+			return true
+		}
+	}
+	if extra != nil && checkBomb(*extra) {
+		return true
 	}
 	return false
 }
 
-func (r *Room) thinkBomberBotLocked(p *Player) {
-	inDanger := r.dangerCell(p.X, p.Y)
-	bestDir := "stop"
-	bestVal := -999.0
-	if !inDanger {
-		bestVal = 0
+// findSafeStepBFS ищет первый шаг (направление) к ближайшей безопасной клетке с помощью BFS.
+func (r *Room) findSafeStepBFS(sx, sy int, extra *Bomb) (string, bool) {
+	type node struct {
+		x, y     int
+		firstDir string
+		dist     int
 	}
-	for _, d := range []string{"up", "down", "left", "right"} {
-		nx, ny := moveXY(p.X, p.Y, d)
-		if !r.bomberWalkable(nx, ny) {
+	visited := make([]bool, r.W*r.H)
+	visited[sy*r.W+sx] = true
+	q := []node{{sx, sy, "", 0}}
+	dirs := []string{"up", "down", "left", "right"}
+	for len(q) > 0 {
+		cur := q[0]
+		q = q[1:]
+		if cur.dist > 0 && !r.dangerCellWith(cur.x, cur.y, extra) {
+			return cur.firstDir, true
+		}
+		if cur.dist >= 6 {
 			continue
 		}
-		val := mrand.Float64() * 2.0
-		if r.dangerCell(nx, ny) {
-			val -= 40
-		} else if inDanger {
-			val += 25
-		}
-		if r.powerupAt(nx, ny) >= 0 {
-			val += 18
-		}
-		if d == p.Dir {
-			val += 1.0
-		}
-		if val > bestVal {
-			bestVal = val
-			bestDir = d
+		for _, d := range dirs {
+			nx, ny := moveXY(cur.x, cur.y, d)
+			if !r.bomberWalkable(nx, ny) {
+				continue
+			}
+			if extra != nil && nx == extra.X && ny == extra.Y {
+				continue
+			}
+			if r.flameAt(nx, ny) {
+				continue
+			}
+			idx := ny*r.W + nx
+			if visited[idx] {
+				continue
+			}
+			visited[idx] = true
+			fd := cur.firstDir
+			if fd == "" {
+				fd = d
+			}
+			q = append(q, node{nx, ny, fd, cur.dist + 1})
 		}
 	}
-	p.Dir = bestDir
-	// Ставим бомбу рядом с ящиком или соперником, если сами не в ловушке
-	if !inDanger && r.countBombsBy(p.Slot) < p.MaxBombs && mrand.Intn(100) < 18 {
+	return "stop", false
+}
+
+func (r *Room) thinkBomberBotLocked(p *Player) {
+	// 1. Если бот в зоне взрыва — немедленно бежит по кратчайшему безопасному пути BFS!
+	if r.dangerCellWith(p.X, p.Y, nil) {
+		if dir, ok := r.findSafeStepBFS(p.X, p.Y, nil); ok {
+			p.Dir = dir
+		} else {
+			p.Dir = "stop"
+		}
+		return
+	}
+
+	// 2. Если рядом есть ящик или соперник — ставит бомбу ТОЛЬКО если гарантированно есть путь отхода!
+	if r.countBombsBy(p.Slot) < p.MaxBombs && r.bombAt(p.X, p.Y) < 0 {
 		nearTarget := false
 		for _, d := range []string{"up", "down", "left", "right"} {
 			nx, ny := moveXY(p.X, p.Y, d)
@@ -644,10 +710,44 @@ func (r *Room) thinkBomberBotLocked(p *Player) {
 				nearTarget = true
 			}
 		}
-		if nearTarget {
-			p.WantBomb = true
+		if nearTarget && mrand.Intn(100) < 35 {
+			hypo := &Bomb{X: p.X, Y: p.Y, Owner: p.Slot, Range: p.BombRange, Timer: 44}
+			if escDir, canEscape := r.findSafeStepBFS(p.X, p.Y, hypo); canEscape {
+				p.WantBomb = true
+				p.Dir = escDir
+				return
+			}
 		}
 	}
+
+	// 3. Обычное безопасное движение: никогда не шагает в опасную клетку
+	bestDir := "stop"
+	bestVal := -1.0
+	for _, d := range []string{"up", "down", "left", "right"} {
+		nx, ny := moveXY(p.X, p.Y, d)
+		if !r.bomberWalkable(nx, ny) || r.dangerCellWith(nx, ny, nil) {
+			continue
+		}
+		val := mrand.Float64() * 3.0
+		if r.powerupAt(nx, ny) >= 0 {
+			val += 25
+		}
+		// Тянемся к ящикам и соперникам
+		for _, nd := range []string{"up", "down", "left", "right"} {
+			tx, ty := moveXY(nx, ny, nd)
+			if tx >= 0 && tx < r.W && ty >= 0 && ty < r.H && r.Grid[ty*r.W+tx] == 2 {
+				val += 5
+			}
+		}
+		if d == p.Dir {
+			val += 2.0
+		}
+		if val > bestVal {
+			bestVal = val
+			bestDir = d
+		}
+	}
+	p.Dir = bestDir
 }
 
 func (r *Room) finishMatchLocked() {
@@ -1175,6 +1275,9 @@ func Register(a *core.App) {
 			if p.UserID == me.ID && p.Alive {
 				switch in.Dir {
 				case "up", "down", "left", "right", "stop":
+					if p.Dir == "stop" && in.Dir != "stop" && r.Tick-p.MoveTick >= 1 {
+						p.MoveTick = r.Tick - 3 // мгновенный старт с места без задержки
+					}
 					p.Dir = in.Dir
 				}
 				if in.Bomb {
