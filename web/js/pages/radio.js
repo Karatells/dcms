@@ -203,7 +203,7 @@ router.add('/radio', async ctx => {
       h('div.rd-chat-body',
         h('div.rd-chat-head',
           m.user ? ui.userLink(m.user) : h('strong', 'Гость'),
-          h('span.muted', fmt.time(m.time)),
+          h('span.muted', fmt.ago(m.time)),
         ),
         h('div.rd-chat-text', m.text),
       ),

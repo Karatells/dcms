@@ -174,7 +174,7 @@ router.add('/pixel', async ctx => {
       try {
         const res = await api.get(`/api/pixel/info?x=${pt.x}&y=${pt.y}`);
         if (res.nick) {
-          infoText.textContent = `Пиксель (${res.x}, ${res.y}): поставил ${res.nick} (${fmt.time(res.time)})`;
+          infoText.textContent = `Пиксель (${res.x}, ${res.y}): поставил ${res.nick} (${fmt.ago(res.time)})`;
         } else {
           infoText.textContent = `Пиксель (${res.x}, ${res.y}): ещё не закрашен`;
         }
