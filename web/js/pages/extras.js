@@ -179,6 +179,111 @@ async function renderVIPPage(ctx) {
 router.add('/vip', renderVIPPage, { auth: true });
 router.add('/user/vip', renderVIPPage, { auth: true });
 
+// ───────── Единый каталог всех разделов и сервисов сайта (/services)
+router.add('/services', async ctx => {
+  ctx.title('Все сервисы и разделы');
+  const u = me();
+  const c = state.counters || {};
+
+  const groups = [
+    {
+      title: '💬 Общение и контент',
+      items: [
+        { title: 'Новости', href: '/news', icon: 'rss', desc: 'Обновления и анонсы сайта' },
+        { title: 'Форум', href: '/forum', icon: 'forum', desc: 'Обсуждения, темы и опросы' },
+        { title: 'Чат-комнаты', href: '/chat', icon: 'message-circle', desc: 'Публичный чат и боты Умник/Шутник' },
+        { title: 'Гостевая книга', href: '/guest', icon: 'edit', desc: 'Общая лента сообщений' },
+        { title: 'Блоги и дневники', href: '/notes', icon: 'book', desc: 'Статьи и заметки пользователей' },
+        { title: 'Фотогалерея', href: '/foto', icon: 'image', desc: 'Альбомы и оценки фотографий' },
+        { title: 'Загрузки и файлы', href: '/obmen', icon: 'folder', desc: 'Файлообменник и личные папки' },
+        { title: 'Знакомства', href: '/love', icon: 'heart', desc: 'Поиск новых друзей и симпатий' },
+        { title: 'Участники', href: '/user/users', icon: 'users', desc: 'Все пользователи и кто онлайн' },
+        ...(u ? [
+          { title: 'События друзей', href: '/user/tape', icon: 'rss', desc: 'Лента активности друзей', cnt: c.tape },
+          { title: 'Обсуждения', href: '/user/discussions', icon: 'message-circle', desc: 'Ответы в ваших темах и фото', cnt: c.discussions },
+        ] : []),
+      ],
+    },
+    {
+      title: '🎮 Игры и развлечения',
+      items: [
+        { title: 'Онлайн-Арена', href: '/arena', icon: 'zap', desc: 'Арена Захвата и Бомбер-Арена онлайн' },
+        { title: 'Пиксель-Баттл', href: '/pixel', icon: 'grid', desc: 'Общий живой холст 128×128' },
+        { title: 'Тамагочи', href: '/pet', icon: 'heart', desc: 'Виртуальный питомец, уход и одежда' },
+        { title: 'Мини-игры и дуэли', href: '/games', icon: 'dice', desc: 'Игры и PvP-дуэли на баллы' },
+        ...(u ? [{ title: 'Задания и бонусы', href: '/quests', icon: 'award', desc: 'Ежедневные квесты и серии входов' }] : []),
+        { title: 'Онлайн-Радио', href: '/radio', icon: 'rss', desc: 'Живой MP3-эфир для сайта и VLC' },
+        { title: 'Музыка', href: '/music', icon: 'music', desc: 'Аудиотека и плейлисты' },
+      ],
+    },
+    {
+      title: '💳 Финансы, VIP и профиль',
+      items: [
+        ...(u ? [
+          { title: 'DCMS Банк и карта', href: '/user/money', icon: 'coins', desc: 'Виртуальная карта, переводы, промокоды, история' },
+          { title: 'VIP-подписка', href: '/vip', icon: 'crown', desc: 'Корона, градиент ника, обложки и скидки' },
+          { title: 'Магазин рамок', href: '/shop', icon: 'shopping-bag', desc: 'Рамки для аватара за баллы и монеты' },
+          { title: 'Подарки', href: '/user/gift', icon: 'gift', desc: 'Каталог подарков друзьям' },
+          { title: 'Закладки', href: '/user/bookmark', icon: 'bookmark', desc: 'Сохранённые темы, фото и люди' },
+          { title: 'Гости профиля', href: '/user/myguest', icon: 'eye', desc: 'Кто заходил на вашу страницу', cnt: c.myguest },
+        ] : [
+          { title: 'Магазин рамок', href: '/shop', icon: 'shopping-bag', desc: 'Рамки для аватара' },
+        ]),
+      ],
+    },
+    {
+      title: '⚙️ Аккаунт, помощь и инструменты',
+      items: [
+        ...(u ? [
+          { title: 'Настройки профиля', href: '/user/settings', icon: 'settings', desc: 'Приватность, тема, безопасность 2FA' },
+          { title: 'Мои аккаунты', href: '/accounts', icon: 'users', desc: 'Быстрое переключение между аккаунтами' },
+          { title: 'Техподдержка', href: '/support', icon: 'message-circle', desc: 'Создать тикет и получить помощь' },
+        ] : []),
+        { title: 'Приложения', href: '/apps', icon: 'smartphone', desc: 'Клиенты для Android, Linux и Windows' },
+        { title: 'Разработчикам (API)', href: '/developers', icon: 'key', desc: 'OAuth 2.0, Bot API и документация' },
+        { title: 'Правила сайта', href: '/rules', icon: 'shield', desc: 'Правила поведения и FAQ' },
+      ],
+    },
+  ];
+
+  const plgItems = [];
+  (state.plugins || []).forEach(p => (p.menu || []).forEach(m => plgItems.push({ title: m.title, href: m.href, icon: m.icon || 'grid', desc: p.name })));
+  if (plgItems.length) groups.push({ title: '🧩 Плагины и расширения', items: plgItems });
+
+  let q = '';
+  const searchIn = h('input.input', { type: 'search', placeholder: 'Поиск раздела или сервиса…' });
+  const host = h('div.stack');
+
+  function draw() {
+    const s = q.trim().toLowerCase();
+    const out = [];
+    for (const g of groups) {
+      const list = g.items.filter(it => !s || (it.title + ' ' + (it.desc || '')).toLowerCase().includes(s));
+      if (!list.length) continue;
+      out.push(h('div.admin-sec',
+        h('h3.admin-h', g.title),
+        h('div.admin-grid', list.map(it =>
+          h('a.card.pad.admin-tile', { href: it.href },
+            h('span.admin-ic', icon(it.icon || 'grid', 20)),
+            h('div', { style: 'min-width:0;flex:1' },
+              h('div.row', { style: 'gap:6px' }, h('b', it.title), it.cnt ? h('span.badge.danger', String(it.cnt)) : null),
+              h('div.small.muted', it.desc || ''),
+            ),
+          ))),
+      ));
+    }
+    host.replaceChildren(...(out.length ? out : [ui.card(ui.empty('Раздел не найден', 'search'))]));
+  }
+  searchIn.oninput = () => { q = searchIn.value; draw(); };
+  draw();
+
+  return [
+    ui.pageHead('Все сервисы и разделы'),
+    searchIn,
+    host,
+  ];
+});
+
 // ───────── DCMS Банк, виртуальная карта, магазин услуг и история операций
 if (!document.querySelector('link[href="/css/bank.css"]')) {
   document.head.append(h('link', { rel: 'stylesheet', href: '/css/bank.css' }));

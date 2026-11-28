@@ -335,22 +335,87 @@ router.add('/groups/:id', async ctx => {
     grid,
   ];
 
-  // Свежие записи блога на главной сообщества
-  if (g.enable_blog && g.counts.blog > 0) {
-    const bd = await api.get(`/api/groups/${id}/blog`, { page: 1 });
-    if (bd.items && bd.items.length) {
-      out.push(ui.section('Последние записи блога',
-        h('div.list', ...bd.items.slice(0, 3).map(post => h('a.list-item', { href: `/groups/${id}/blog` },
-          ui.avatar(post.user, 36),
-          h('div.main',
-            h('div.title', post.title || 'Запись в блоге'),
-            h('div.small.muted', post.user.nick, ' · ', fmt.ago(post.time))),
-          h('span.badge', icon('heart', 12), ' ', post.likes)))),
-        ui.btn('Все записи', { small: true, href: `/groups/${id}/blog` })));
+  // Полноценная живая Стена сообщества прямо на главной странице (/groups/:id)
+  if (g.enable_blog) {
+    const bd = await api.get(`/api/groups/${id}/blog`, { page: ctx.page });
+    out.push(h('div.page-head', { style: 'margin-top:6px' },
+      h('h2', { style: 'margin:0' }, 'Стена сообщества', g.counts.blog ? [' ', h('span.badge', fmt.num(g.counts.blog))] : null),
+      g.counts.blog > 10 ? ui.btn('Все записи', { small: true, href: `/groups/${id}/blog` }) : null,
+    ));
+
+    if (p.mod_blog || (g.open_blog && p.is_member)) {
+      const ti = h('input.input', { placeholder: 'Заголовок новости / поста (необязательно)', maxlength: 120 });
+      const ed = ui.bbEditor({ rows: 3, placeholder: 'Написать на стене сообщества… (поддерживаются BB-коды и смайлы)', maxlength: 4096 });
+      out.push(h('div.card.pad.stack',
+        ti,
+        ed.el,
+        h('div.row', ui.btn('Опубликовать на стене', {
+          ic: 'send', kind: 'primary',
+          onclick: async () => {
+            if (!ed.value.trim()) { ui.toast('Введите текст записи', 'error'); return; }
+            await api.post(`/api/groups/${id}/blog`, { title: ti.value.trim(), msg: ed.value.trim() });
+            ui.ok('Запись опубликована на стене');
+            reload();
+          },
+        })),
+      ));
+    }
+
+    if (!bd.items || !bd.items.length) {
+      out.push(ui.card(ui.empty('На стене сообщества пока нет записей', 'book')));
+    } else {
+      bd.items.forEach(post => out.push(renderGroupWallPost(post, reload)));
+      out.push(ui.pager(bd));
     }
   }
   return out;
 });
+
+function renderGroupWallPost(post, reload) {
+  const kommBox = h('div');
+  let kommOpen = false;
+  let kommCount = post.komms || 0;
+  const kommBtn = ui.btn(`Комментарии (${kommCount})`, {
+    ic: 'message-circle', small: true,
+    onclick: () => { kommOpen = !kommOpen; if (kommOpen) loadKomms(); else kommBox.replaceChildren(); },
+  });
+  const loadKomms = async () => {
+    kommBox.replaceChildren(ui.loading());
+    const kd = await api.get(`/api/group-blog/${post.id}/komms`);
+    kommCount = kd.items.length;
+    const sp = kommBtn.querySelector('span');
+    if (sp) sp.textContent = `Комментарии (${kommCount})`;
+    const kIn = h('input.input', { placeholder: 'Написать комментарий…', maxlength: 1024 });
+    const sendK = async () => {
+      if (!kIn.value.trim()) return;
+      await api.post(`/api/group-blog/${post.id}/komms`, { msg: kIn.value });
+      kIn.value = '';
+      loadKomms();
+    };
+    kIn.onkeydown = e => e.key === 'Enter' && sendK();
+    kommBox.replaceChildren(h('div.stack-s', { style: { marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--border-s)' } },
+      kd.items.length ? h('div.posts', kd.items.map(k => ui.post({
+        user: k.user, time: k.time, body: h('div.text', { html: k.msg }),
+        actions: k.can_delete ? [ui.btn('', { ic: 'trash', small: true, onclick: async () => { await api.del('/api/group-blog-komm/' + k.id); loadKomms(); } })] : [],
+      }))) : h('div.small.muted', 'Комментариев пока нет — станьте первым!'),
+      me() ? h('div.row.nowrap', kIn, ui.btn('', { ic: 'send', small: true, kind: 'primary', onclick: sendK })) : null));
+  };
+  const likeBtn = ui.reaction('heart', post.likes, post.liked, async () => {
+    if (!me()) return router.go('/login');
+    const r = await api.post(`/api/group-blog/${post.id}/like`);
+    likeBtn.classList.toggle('active', r.liked);
+    likeBtn.querySelector('span').textContent = fmt.num(r.likes);
+  });
+  return h('div.card.pad.stack-s',
+    h('div.row', ui.avatar(post.user, 36), h('div.grow', ui.userLink(post.user), h('div.small.muted', fmt.ago(post.time))),
+      post.pinned ? h('span.badge.primary', icon('pin', 12), ' Закреплено') : null,
+      post.can_pin ? ui.btn('', { ic: 'pin', small: true, title: post.pinned ? 'Открепить' : 'Закрепить', onclick: async () => { await api.post(`/api/group-blog/${post.id}/pin`); reload(); } }) : null,
+      post.can_delete ? ui.btn('', { ic: 'trash', small: true, kind: 'danger', onclick: async () => { if (await ui.confirm('Удалить запись?', { danger: true })) { await api.del('/api/group-blog/' + post.id); reload(); } } }) : null),
+    post.title ? h('h3', { style: 'margin:4px 0' }, post.title) : null,
+    h('div.text', { html: post.msg }),
+    h('div.row', likeBtn, kommBtn),
+    kommBox);
+}
 
 // ───────── ОТДЕЛЬНАЯ СТРАНИЦА: БЛОГ (/groups/:id/blog)
 router.add('/groups/:id/blog', async ctx => {
@@ -373,38 +438,7 @@ router.add('/groups/:id/blog', async ctx => {
   if (!d.items.length) {
     out.push(ui.card(ui.empty('Записей в блоге пока нет', 'book')));
   } else {
-    d.items.forEach(post => {
-      const kommBox = h('div');
-      let kommOpen = false;
-      const loadKomms = async () => {
-        kommBox.replaceChildren(ui.loading());
-        const kd = await api.get(`/api/group-blog/${post.id}/komms`);
-        const kIn = h('input.input', { placeholder: 'Комментарий…', maxlength: 1024 });
-        const sendK = async () => { if (!kIn.value.trim()) return; await api.post(`/api/group-blog/${post.id}/komms`, { msg: kIn.value }); kIn.value = ''; loadKomms(); };
-        kIn.onkeydown = e => e.key === 'Enter' && sendK();
-        kommBox.replaceChildren(h('div.stack-s', { style: { marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--border-s)' } },
-          kd.items.length ? h('div.posts', kd.items.map(k => ui.post({
-            user: k.user, time: k.time, body: h('div.text', { html: k.msg }),
-            actions: k.can_delete ? [ui.btn('', { ic: 'trash', small: true, onclick: async () => { await api.del('/api/group-blog-komm/' + k.id); loadKomms(); } })] : [],
-          }))) : h('div.small.muted', 'Комментариев пока нет'),
-          me() ? h('div.row.nowrap', kIn, ui.btn('', { ic: 'send', small: true, kind: 'primary', onclick: sendK })) : null));
-      };
-      const likeBtn = ui.reaction('heart', post.likes, post.liked, async () => {
-        if (!me()) return router.go('/login');
-        const r = await api.post(`/api/group-blog/${post.id}/like`);
-        likeBtn.classList.toggle('active', r.liked);
-        likeBtn.querySelector('span').textContent = fmt.num(r.likes);
-      });
-      out.push(h('div.card.pad.stack-s',
-        h('div.row', ui.avatar(post.user, 34), h('div.grow', ui.userLink(post.user), h('div.small.muted', fmt.ago(post.time))),
-          post.pinned ? h('span.badge.primary', icon('pin', 12), ' Закреплено') : null,
-          post.can_pin ? ui.btn('', { ic: 'pin', small: true, title: post.pinned ? 'Открепить' : 'Закрепить', onclick: async () => { await api.post(`/api/group-blog/${post.id}/pin`); reload(); } }) : null,
-          post.can_delete ? ui.btn('', { ic: 'trash', small: true, kind: 'danger', onclick: async () => { if (await ui.confirm('Удалить запись?', { danger: true })) { await api.del('/api/group-blog/' + post.id); reload(); } } }) : null),
-        post.title ? h('h3', post.title) : null,
-        h('div.text', { html: post.msg }),
-        h('div.row', likeBtn, ui.btn(`Комментарии (${post.komms})`, { ic: 'message-circle', small: true, onclick: () => { kommOpen = !kommOpen; if (kommOpen) loadKomms(); else kommBox.replaceChildren(); } })),
-        kommBox));
-    });
+    d.items.forEach(post => out.push(renderGroupWallPost(post, reload)));
   }
   out.push(ui.pager(d));
   return out;
