@@ -118,6 +118,7 @@ function drawTop() {
     { label: 'Моя лента', href: '/user/tape', icon: 'rss' }, { label: 'Друзья', href: '/user/frends', icon: 'users' },
     { label: 'Закладки', href: '/user/bookmark', icon: 'bookmark' }, { label: 'Баланс: ' + u.money, href: '/user/money', icon: 'coins' },
     { label: 'Настройки', href: '/user/settings', icon: 'settings' },
+    { label: 'Аккаунты (переключить)', href: '/accounts', icon: 'users' },
     can('adm_panel_show') ? { label: 'Администрирование', href: '/admin', icon: 'shield' } : null, { sep: true },
     { label: 'Выйти', icon: 'log-out', danger: true, onclick: logout },
   ]);
@@ -210,7 +211,8 @@ async function drawSide() {
       mk('/user/bookmark', 'bookmark', 'Закладки'),
       mk('/user/gift', 'gift', 'Подарки'),
       mk('/user/money', 'coins', 'Монеты'),
-      mk('/user/settings', 'settings', 'Настройки'));
+      mk('/user/settings', 'settings', 'Настройки'),
+      mk('/accounts', 'users', 'Аккаунты'));
   }
   restMenu.slice(3).forEach(m => moreNav.append(h('a', { href: m.url }, icon(menuIcon(m.icon), 18), m.name, m.count ? h('span.cnt', m.count) : null)));
   (state.plugins || []).forEach(p => (p.menu || []).filter(m => m.section === 'more').forEach(m => moreNav.append(mk(m.href, m.icon || 'grid', m.title))));

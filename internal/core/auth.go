@@ -49,7 +49,53 @@ func RandToken(n int) string {
 	return hex.EncodeToString(b)
 }
 
-const cookieName = "dcms_sid"
+const (
+	cookieName         = "dcms_sid"
+	accountsCookieName = "dcms_accs"
+	maxSavedAccounts   = 8
+)
+
+func isSecureReq(a *App, c *Ctx) bool {
+	return c.R.TLS != nil || (a.Cfg.Bool("trust_proxy") && c.R.Header.Get("X-Forwarded-Proto") == "https")
+}
+
+func readAccountTokens(c *Ctx) []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(t string) {
+		t = strings.TrimSpace(t)
+		if t == "" || seen[t] {
+			return
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	if ck, err := c.R.Cookie(accountsCookieName); err == nil && ck.Value != "" {
+		for _, part := range strings.Split(ck.Value, ",") {
+			add(part)
+		}
+	}
+	if ck, err := c.R.Cookie(cookieName); err == nil && ck.Value != "" {
+		add(ck.Value)
+	}
+	return out
+}
+
+func writeAccountTokens(a *App, c *Ctx, tokens []string) {
+	secure := isSecureReq(a, c)
+	if len(tokens) == 0 {
+		http.SetCookie(c.W, &http.Cookie{Name: accountsCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure})
+		return
+	}
+	if len(tokens) > maxSavedAccounts {
+		tokens = tokens[len(tokens)-maxSavedAccounts:]
+	}
+	http.SetCookie(c.W, &http.Cookie{
+		Name: accountsCookieName, Value: strings.Join(tokens, ","), Path: "/",
+		HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		Expires: time.Now().Add(180 * 24 * time.Hour), Secure: secure,
+	})
+}
 
 // authenticate определяет пользователя по cookie, обновляет активность (как sys/inc/user.php).
 func (a *App) authenticate(c *Ctx) {
@@ -142,25 +188,136 @@ func ipToInt(s string) int64 {
 // IPToInt — IPv4 → число (для бана по диапазонам, как ip2long); 0 для IPv6/ошибок.
 func IPToInt(s string) int64 { return ipToInt(s) }
 
-// Login создаёт сессию и ставит cookie.
+// Login создаёт сессию, ставит активную cookie и добавляет токен в список сохранённых аккаунтов (dcms_accs).
 func (a *App) Login(c *Ctx, uid int64) {
 	now := Now()
 	tok := RandToken(32)
 	a.T.Sessions.Insert(&model.Session{Token: tok, UserID: uid, Created: now, Last: now, IP: c.IP(), UA: c.R.UserAgent()})
-	secure := c.R.TLS != nil || (a.Cfg.Bool("trust_proxy") && c.R.Header.Get("X-Forwarded-Proto") == "https")
+	secure := isSecureReq(a, c)
 	http.SetCookie(c.W, &http.Cookie{Name: cookieName, Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		Expires: time.Now().Add(180 * 24 * time.Hour), Secure: secure})
+
+	// Обновляем список мультиаккаунтов (не стирая другие аккаунты)
+	existing := readAccountTokens(c)
+	kept := make([]string, 0, len(existing)+1)
+	for _, t := range existing {
+		if s, ok := a.T.Sessions.OneBy("token", t); ok && s.UserID != uid {
+			kept = append(kept, t)
+		}
+	}
+	kept = append(kept, tok)
+	writeAccountTokens(a, c, kept)
+
 	a.T.Users.Update(uid, func(u *model.User) { u.DateAut = now; u.DateLast = now; u.IP = c.IP() })
 	a.T.UserLog.Insert(&model.UserLog{IDUser: uid, Method: true, Time: now, IP: ipToInt(c.IP()), Ua: trunc(c.R.UserAgent(), 32)})
 }
 
-// Logout удаляет текущую сессию.
+// Logout удаляет текущую сессию и убирает её из списка сохранённых аккаунтов.
 func (a *App) Logout(c *Ctx) {
+	curTok := ""
 	if c.Sess != nil {
+		curTok = c.Sess.Token
 		a.T.Sessions.Delete(c.Sess.ID)
 	}
-	secure := c.R.TLS != nil || (a.Cfg.Bool("trust_proxy") && c.R.Header.Get("X-Forwarded-Proto") == "https")
+	if curTok != "" {
+		existing := readAccountTokens(c)
+		kept := make([]string, 0, len(existing))
+		for _, t := range existing {
+			if t != curTok {
+				kept = append(kept, t)
+			}
+		}
+		writeAccountTokens(a, c, kept)
+	}
+	secure := isSecureReq(a, c)
 	http.SetCookie(c.W, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure})
+}
+
+// SavedAccounts возвращает все валидные сессии мультиаккаунта в текущем браузере.
+func (a *App) SavedAccounts(c *Ctx) []model.Session {
+	tokens := readAccountTokens(c)
+	seenUID := map[int64]bool{}
+	var valid []model.Session
+	var validTokens []string
+	for _, t := range tokens {
+		s, ok := a.T.Sessions.OneBy("token", t)
+		if !ok || seenUID[s.UserID] {
+			continue
+		}
+		u, ok := a.T.Users.Get(s.UserID)
+		if !ok || u.Activation != "" {
+			continue
+		}
+		seenUID[s.UserID] = true
+		valid = append(valid, s)
+		validTokens = append(validTokens, t)
+	}
+	if len(validTokens) != len(tokens) {
+		writeAccountTokens(a, c, validTokens)
+	}
+	return valid
+}
+
+// SwitchAccount переключает активную cookie dcms_sid на один из сохранённых аккаунтов.
+func (a *App) SwitchAccount(c *Ctx, targetUID int64) (model.User, error) {
+	for _, s := range a.SavedAccounts(c) {
+		if s.UserID == targetUID {
+			u, ok := a.T.Users.Get(s.UserID)
+			if !ok || u.Activation != "" {
+				return model.User{}, ErrNotFound("Аккаунт недоступен")
+			}
+			now := Now()
+			a.T.Sessions.Update(s.ID, func(x *model.Session) { x.Last = now })
+			a.T.Users.Update(u.ID, func(x *model.User) { x.DateLast = now; x.IP = c.IP() })
+			secure := isSecureReq(a, c)
+			http.SetCookie(c.W, &http.Cookie{
+				Name: cookieName, Value: s.Token, Path: "/",
+				HttpOnly: true, SameSite: http.SameSiteLaxMode,
+				Expires: time.Now().Add(180 * 24 * time.Hour), Secure: secure,
+			})
+			c.user = &u
+			c.Sess = &s
+			return u, nil
+		}
+	}
+	return model.User{}, ErrBad("Сессия этого аккаунта не найдена или истекла — войдите заново")
+}
+
+// RemoveAccount удаляет аккаунт из списка сохранённых (и завершает его сессию).
+// Если удалён активный аккаунт, автоматически переключает на следующий оставшийся (если есть).
+func (a *App) RemoveAccount(c *Ctx, targetUID int64) int64 {
+	sessions := a.SavedAccounts(c)
+	keptTokens := make([]string, 0, len(sessions))
+	var nextSess *model.Session
+	wasActive := c.user != nil && c.user.ID == targetUID
+
+	for i := range sessions {
+		s := sessions[i]
+		if s.UserID == targetUID {
+			a.T.Sessions.Delete(s.ID)
+			continue
+		}
+		keptTokens = append(keptTokens, s.Token)
+		if nextSess == nil {
+			cp := s
+			nextSess = &cp
+		}
+	}
+	writeAccountTokens(a, c, keptTokens)
+
+	secure := isSecureReq(a, c)
+	if wasActive {
+		if nextSess != nil {
+			http.SetCookie(c.W, &http.Cookie{
+				Name: cookieName, Value: nextSess.Token, Path: "/",
+				HttpOnly: true, SameSite: http.SameSiteLaxMode,
+				Expires: time.Now().Add(180 * 24 * time.Hour), Secure: secure,
+			})
+			return nextSess.UserID
+		}
+		http.SetCookie(c.W, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure})
+	}
+	return 0
 }
 
 // LogoutAll закрывает все сессии пользователя (кроме keep, если >0).
@@ -192,7 +349,7 @@ func (a *App) banGate(c *Ctx) error {
 		}
 	}
 	if c.user == nil && a.Cfg.Str("guest_select") == "1" && strings.HasPrefix(p0, "/api/") {
-		for _, ok := range []string{"/api/me", "/api/config", "/api/login", "/api/register", "/api/captcha", "/api/apps", "/api/pass/", "/api/ban/", "/api/dev/", "/api/menu", "/api/events", "/api/counters", "/api/radio/stream.mp3", "/api/radio/playlist.m3u", "/api/radio/state", "/api/plugins/client"} {
+		for _, ok := range []string{"/api/me", "/api/config", "/api/login", "/api/register", "/api/captcha", "/api/apps", "/api/pass/", "/api/ban/", "/api/dev/", "/api/menu", "/api/events", "/api/counters", "/api/radio/stream.mp3", "/api/radio/playlist.m3u", "/api/radio/state", "/api/plugins/client", "/api/accounts"} {
 			if strings.HasPrefix(p0, ok) {
 				return nil
 			}

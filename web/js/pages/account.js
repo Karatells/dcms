@@ -67,10 +67,11 @@ const authBox = (title, sub, ...c) => {
 };
 async function afterLogin() { await refreshMe(); events.restart(); router.go(returnTo(), true); }
 
-// ───────── вход
+// ───────── вход (поддерживает ?add=1 для добавления дополнительного аккаунта без выхода)
 router.add('/login', async ctx => {
-  ctx.title('Вход');
-  if (state.user) return router.go('/', true);
+  const adding = ctx.query.add === '1';
+  ctx.title(adding ? 'Добавить аккаунт' : 'Вход');
+  if (state.user && !adding) return router.go('/', true);
   let need2fa = false, pollTimer = null;
   const stopPoll = () => { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } };
   ctx.onLeave(stopPoll);
@@ -134,8 +135,76 @@ router.add('/login', async ctx => {
     },
   });
   form.querySelector('button[type=submit]').before(appWaitWrap, codeWrap);
-  return authBox('Вход', 'Рады видеть вас снова', form,
-    h('div.row.small', link('/pass', 'Забыли пароль?'), h('span.grow'), h('span.muted', 'Нет аккаунта? '), link('/reg', 'Регистрация')));
+  return authBox(
+    adding ? 'Добавить аккаунт' : 'Вход',
+    adding ? 'Текущий аккаунт останется в списке — вы сможете мгновенно переключаться между ними' : 'Рады видеть вас снова',
+    form,
+    adding
+      ? h('div.row.small', link('/accounts', '← Вернуться к списку аккаунтов'))
+      : h('div.row.small', link('/pass', 'Забыли пароль?'), h('span.grow'), h('span.muted', 'Нет аккаунта? '), link('/reg', 'Регистрация')),
+  );
+});
+
+// ───────── мультиаккаунт: список и переключение аккаунтов (/accounts)
+router.add('/accounts', async ctx => {
+  ctx.title('Мои аккаунты');
+  const d = await api.get('/api/accounts');
+  const items = d.items || [];
+  const maxAcc = d.max || 8;
+  const canAdd = items.length < maxAcc;
+
+  const listEl = items.length
+    ? h('div.list', items.map(it => {
+      const u = it.user || {};
+      return h('div.list-item',
+        ui.avatar(u, 44),
+        h('div.main',
+          h('div.row', { style: 'gap:6px' },
+            h('b', u.nick || ('ID ' + u.id)),
+            it.active ? h('span.badge.ok', 'Активный') : null,
+            it.unread_notif > 0 ? h('span.badge.danger', `${it.unread_notif} увед.`) : null,
+          ),
+          h('div.meta', u.group || 'Пользователь', it.last ? ' · вход ' + fmt.ago(it.last) : ''),
+        ),
+        h('div.row', { style: 'gap:6px;flex:none' },
+          !it.active ? ui.btn('Переключиться', {
+            small: true, kind: 'primary',
+            onclick: async () => {
+              await api.post('/api/accounts/switch', { user_id: u.id });
+              await refreshMe();
+              events.restart();
+              ui.ok('Вы переключились на аккаунт ' + (u.nick || ''));
+              router.go('/accounts', true);
+            },
+          }) : null,
+          ui.btn('Выйти', {
+            small: true, kind: 'ghost', ic: 'log-out',
+            onclick: async () => {
+              if (!(await ui.confirm(`Выйти из аккаунта «${u.nick || u.id}»?`))) return;
+              const r = await api.post('/api/accounts/remove', { user_id: u.id });
+              await refreshMe();
+              events.restart();
+              ui.ok(r && r.switched_to ? 'Сессия завершена, выполнен переход на следующий аккаунт' : 'Вы вышли из аккаунта');
+              router.go('/accounts', true);
+            },
+          }),
+        ),
+      );
+    }))
+    : ui.empty('В этом браузере пока нет авторизованных аккаунтов', 'users');
+
+  return [
+    ui.pageHead('Мои аккаунты',
+      h('span.badge', `${items.length} / ${maxAcc}`),
+      canAdd ? ui.btn('Добавить аккаунт', { ic: 'plus', kind: 'primary', small: true, href: '/login?add=1&return=/accounts' }) : null,
+    ),
+    h('div.card',
+      h('div.card-title', icon('users', 17), 'Авторизованные аккаунты'),
+      listEl,
+    ),
+    h('div.card.pad.small.muted',
+      'Вы можете войти сразу в несколько аккаунтов (до ', String(maxAcc), ') и мгновенно переключаться между ними без повторного ввода пароля. Все сессии хранятся в защищённых серверных HttpOnly cookie.'),
+  ];
 });
 
 // ───────── регистрация
