@@ -85,6 +85,7 @@ const NOTIF_TEXT = {
   group_dm: () => `ответили вам от имени сообщества`,
   broadcast: a => `отправил${verb(a, '', 'а')} уведомление администрации`,
   support_reply: a => `ответил${verb(a, '', 'а')} на ваше обращение в техподдержку`,
+  support_transfer: a => `передал${verb(a, '', 'а')} тикет в ваш отдел`,
 };
 router.add('/user/notification', async ctx => {
   ctx.title('Уведомления');

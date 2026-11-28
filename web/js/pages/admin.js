@@ -14,7 +14,7 @@ bus.on('route', () => {
 
 // ───────── пункты панели управления
 const BUILTIN = [
-  { group: 'Поддержка', title: 'Тикеты техподдержки', href: '/admin/support', access: 'support_tickets', icon: 'message-circle', desc: 'Обращения пользователей и ответы сотрудников' },
+  { group: 'Поддержка', title: 'Тикеты техподдержки', href: '/admin/support', access: 'adm_panel_show', icon: 'message-circle', desc: 'Обращения пользователей, передача между отделами и эскалация' },
 
   { group: 'Пользователи', title: 'Управление аккаунтами', href: '/admin/users', access: 'adm_panel_show', icon: 'users', desc: 'Живой поиск, верификация, редактирование, 2FA, вход как пользователь' },
   { group: 'Пользователи', title: 'Рассылка уведомлений', href: '/admin/broadcast', access: 'adm_panel_show', icon: 'bell', desc: 'Массовые уведомления всем или по группам с BB-кодами' },
