@@ -879,6 +879,7 @@ export const ui = {
 
 // ───────────────────────────────────────────── realtime (SSE)
 const topics = new Map(); // topic -> Set(handler)
+const extraSSEEvents = new Set();
 let es = null, esTimer = null;
 function reconnect() {
   clearTimeout(esTimer);
@@ -886,13 +887,16 @@ function reconnect() {
     if (es) es.close();
     const t = [...topics.keys()].join(',');
     es = new EventSource('/api/events' + (t ? '?topics=' + encodeURIComponent(t) : ''));
-    ['notify', 'counters', 'chat', 'message', 'event', 'group_dm', 'group_chat', 'shorts_ready', 'shorts_progress', 'typing', 'mail_read', 'mail_react', 'mail_edit', 'adm_chat', 'adm_chat_del', 'gchat_msg', 'gchat_edit', 'gchat_react', 'gchat_typing', 'gchat_del', 'duel_update', 'mfa_request', 'call_signal'].forEach(ev => es.addEventListener(ev, e => { let d; try { d = JSON.parse(e.data); } catch { return; } bus.emit('sse:' + ev, d); topics.forEach((hs, tp) => hs.forEach(fn => fn(ev, d, tp))); }));
+    const evList = ['notify', 'counters', 'chat', 'message', 'event', 'group_dm', 'group_chat', 'shorts_ready', 'shorts_progress', 'typing', 'mail_read', 'mail_react', 'mail_edit', 'adm_chat', 'adm_chat_del', 'gchat_msg', 'gchat_edit', 'gchat_react', 'gchat_typing', 'gchat_del', 'duel_update', 'mfa_request', 'call_signal', 'arena_state', 'pixel_put', 'pixel_clear', 'radio_state', 'radio_chat', ...extraSSEEvents];
+    evList.forEach(ev => es.addEventListener(ev, e => { let d; try { d = JSON.parse(e.data); } catch { return; } bus.emit('sse:' + ev, d); topics.forEach((hs, tp) => hs.forEach(fn => fn(ev, d, tp))); }));
     es.onerror = () => { es.close(); es = null; setTimeout(reconnect, 5000); };
   }, 50);
 }
 export const events = {
   /** Подписка на тему ('chat:3'); fn(eventName, data). Возвращает функцию отписки. Личные события (user:<id>) приходят автоматически — слушайте bus.on('sse:notify'|'sse:counters'|'sse:message'). */
   join(topic, fn) { if (!topics.has(topic)) topics.set(topic, new Set()); topics.get(topic).add(fn); reconnect(); return () => { const s = topics.get(topic); s && s.delete(fn); if (s && !s.size) topics.delete(topic); reconnect(); }; },
+  /** Динамическая регистрация дополнительных имён SSE-событий (используется системой плагинов). */
+  register(names) { (names || []).forEach(n => { if (n) extraSSEEvents.add(String(n)); }); },
   start: reconnect,
   restart: reconnect,
 };

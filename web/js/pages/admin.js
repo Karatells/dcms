@@ -1,4 +1,4 @@
-import { h, api, ui, router, state, icon, fmt, can, bus } from '../core.js';
+import { h, api, ui, router, state, icon, fmt, can, bus, refreshMe, events } from '../core.js';
 
 const crumbs = (...c) => ui.breadcrumbs([{ href: '/admin', title: 'Панель управления' }, ...c]);
 const S = s => String(s ?? '');
@@ -14,29 +14,38 @@ bus.on('route', () => {
 
 // ───────── пункты панели управления
 const BUILTIN = [
-  { group: 'Пользователи и доступ', title: 'Управление аккаунтами', href: '/admin/users', access: 'adm_panel_show', icon: 'users', desc: 'Живой поиск по никам, верификация, редактирование, 2FA и баны' },
-  { group: 'Пользователи и доступ', title: 'Администрация', href: '/admin/staff', access: 'adm_show_adm', icon: 'shield', desc: 'Список сотрудников и модераторов' },
-  { group: 'Пользователи и доступ', title: 'Группы и привилегии', href: '/admin/groups', access: 'adm_accesses', icon: 'key', desc: 'Права каждой группы пользователей' },
-  { group: 'Пользователи и доступ', title: 'Настройки пользователей', href: '/admin/settings/user', access: 'adm_set_user', icon: 'settings', desc: 'Регистрация, гости, статусы' },
-  { group: 'Пользователи и доступ', title: 'Массовое удаление', href: '/admin/mass-delete', access: 'user_mass_delete', icon: 'trash', desc: 'Удалить давно не заходивших пользователей' },
+  { group: 'Поддержка', title: 'Тикеты техподдержки', href: '/admin/support', access: 'adm_panel_show', icon: 'message-circle', desc: 'Обращения пользователей, передача между отделами и эскалация' },
+
+  { group: 'Пользователи', title: 'Управление аккаунтами', href: '/admin/users', access: 'adm_panel_show', icon: 'users', desc: 'Живой поиск, верификация, редактирование, 2FA, вход как пользователь' },
+  { group: 'Пользователи', title: 'Рассылка уведомлений', href: '/admin/broadcast', access: 'adm_panel_show', icon: 'bell', desc: 'Массовые уведомления всем или по группам с BB-кодами' },
+  { group: 'Пользователи', title: 'Промокоды', href: '/admin/promos', access: 'adm_set_sys', icon: 'gift', desc: 'Коды на монеты, баллы и дни VIP-подписки' },
+  { group: 'Пользователи', title: 'Администрация', href: '/admin/staff', access: 'adm_show_adm', icon: 'shield', desc: 'Список сотрудников, модераторов и техподдержки' },
+  { group: 'Пользователи', title: 'Группы и привилегии', href: '/admin/groups', access: 'adm_accesses', icon: 'key', desc: 'Права каждой группы пользователей' },
+  { group: 'Пользователи', title: 'Настройки пользователей', href: '/admin/settings/user', access: 'adm_set_user', icon: 'settings', desc: 'Регистрация, гости, статусы' },
+  { group: 'Пользователи', title: 'Массовое удаление', href: '/admin/mass-delete', access: 'user_mass_delete', icon: 'trash', desc: 'Удалить давно не заходивших пользователей' },
 
   { group: 'Модерация', title: 'Жалобы', href: '/admin/spam', access: 'adm_panel_show', icon: 'flag', desc: 'Жалобы пользователей на нарушения' },
   { group: 'Модерация', title: 'Истории (24 часа)', href: '/admin/stories', access: 'adm_panel_show', icon: 'zap', desc: 'Просмотр и удаление активных историй' },
+  { group: 'Модерация', title: 'Детектор клонов', href: '/admin/collisions', access: 'adm_panel_show', icon: 'users', desc: 'Совпадения по IP и устройствам' },
   { group: 'Модерация', title: 'Список банов', href: '/admin/banlist', access: 'adm_banlist', icon: 'gavel', desc: 'Все действующие блокировки' },
   { group: 'Модерация', title: 'Бан по IP', href: '/admin/ban-ip', access: 'adm_ban_ip', icon: 'globe', desc: 'Блокировка диапазонов адресов' },
 
-  { group: 'API и разработчики', title: 'OAuth-приложения', href: '/admin/oauth', access: 'adm_set_sys', icon: 'key', desc: 'Все зарегистрированные приложения, токены и удаление' },
+  { group: 'Мониторинг', title: 'Живой монитор', href: '/admin/monitor', access: 'adm_info', icon: 'zap', desc: 'RAM, горутины, SSE, кто онлайн и где' },
+  { group: 'Мониторинг', title: 'Диск и очистка', href: '/admin/storage', access: 'adm_set_sys', icon: 'database', desc: 'Занятое место по разделам и очистка мусора' },
+  { group: 'Мониторинг', title: 'Общая информация', href: '/admin/info', access: 'adm_info', icon: 'info', desc: 'Состояние сервера, объём данных' },
+  { group: 'Мониторинг', title: 'Статистика', href: '/admin/stats', access: 'adm_statistic', icon: 'chart', desc: 'Посещаемость, регистрации, аудитория' },
+  { group: 'Мониторинг', title: 'Рефералы', href: '/admin/refs', access: 'adm_ref', icon: 'link', desc: 'Переходы с других сайтов' },
+  { group: 'Мониторинг', title: 'Журнал действий', href: '/admin/log', access: 'adm_log_read', icon: 'list', desc: 'Что делала администрация' },
 
-  { group: 'Аналитика', title: 'Общая информация', href: '/admin/info', access: 'adm_info', icon: 'info', desc: 'Состояние сервера, объём данных, нагрузка' },
-  { group: 'Аналитика', title: 'Статистика', href: '/admin/stats', access: 'adm_statistic', icon: 'chart', desc: 'Посещаемость, регистрации, аудитория' },
-  { group: 'Аналитика', title: 'Рефералы', href: '/admin/refs', access: 'adm_ref', icon: 'link', desc: 'Переходы с других сайтов' },
-  { group: 'Аналитика', title: 'Журнал действий', href: '/admin/log', access: 'adm_log_read', icon: 'list', desc: 'Что делала администрация' },
-
+  { group: 'Система', title: 'Техработы и баннер', href: '/admin/maintenance', access: 'adm_set_sys', icon: 'shield', desc: 'Режим техработ и глобальная полоска-объявление' },
+  { group: 'Система', title: 'Антиспам и сессии', href: '/admin/security', access: 'adm_set_sys', icon: 'lock', desc: 'Стоп-слова, антифлуд и активные сессии' },
   { group: 'Система', title: 'Системные настройки', href: '/admin/settings/sys', access: 'adm_set_sys', icon: 'settings', desc: 'Название, оформление, защита, почта' },
-  { group: 'Система', title: 'Лимиты загрузок', href: '/admin/settings/uploads', access: 'adm_set_sys', icon: 'upload', desc: 'Макс. размеры фото, файлов, клипов, форума' },
-  { group: 'Система', title: 'BBCode и форматирование', href: '/admin/settings/bbcode', access: 'adm_set_sys', icon: 'edit', desc: 'Включение и отключение всех тегов BBCode' },
+  { group: 'Система', title: 'Лимиты загрузок', href: '/admin/settings/uploads', access: 'adm_set_sys', icon: 'upload', desc: 'Макс. размеры фото, файлов, клипов' },
+  { group: 'Система', title: 'BBCode и форматирование', href: '/admin/settings/bbcode', access: 'adm_set_sys', icon: 'edit', desc: 'Включение и отключение тегов BBCode' },
   { group: 'Система', title: 'Главное меню', href: '/admin/menu', access: 'adm_menu', icon: 'menu', desc: 'Разделы и ссылки на главной' },
   { group: 'Система', title: 'Меню настроек', href: '/admin/settings-menu', access: 'user_settings', icon: 'menu', desc: 'Пункты в настройках пользователя' },
+  { group: 'Система', title: 'Плагины (JS-расширения)', href: '/admin/plugins', access: 'adm_set_sys', icon: 'grid', desc: 'Внешние модули без перекомпиляции' },
+  { group: 'Система', title: 'OAuth-приложения', href: '/admin/oauth', access: 'adm_set_sys', icon: 'key', desc: 'Приложения и токены API v1' },
   { group: 'Система', title: 'Резервная копия', href: '/admin/backup', access: 'adm_mysql', icon: 'database', desc: 'Скачать SQL-дамп базы данных' },
 ];
 state.adminLinks.push(...BUILTIN);
@@ -47,20 +56,63 @@ router.add('/admin', async ctx => {
   const links = state.adminLinks.filter(l => !l.access || can(l.access));
   const groups = new Map();
   for (const l of links) { if (!groups.has(l.group)) groups.set(l.group, []); groups.get(l.group).push(l); }
-  const order = ['Пользователи и доступ', 'Модерация', 'API и разработчики', 'Аналитика', 'Система'];
+  const order = ['Поддержка', 'Пользователи', 'Модерация', 'Мониторинг', 'Система', 'Плагины'];
   const names = [...order.filter(g => groups.has(g)), ...[...groups.keys()].filter(g => !order.includes(g))];
+
+  let activeCat = ctx.query.cat || 'all';
+  let searchQ = '';
+
+  const searchIn = h('input.input', { type: 'search', placeholder: 'Быстрый поиск раздела админки…' });
+  const catTabs = h('div.tabs');
+  const sectionsHost = h('div.stack');
+
+  function renderSections() {
+    const q = searchQ.trim().toLowerCase();
+    const catsToShow = activeCat === 'all' || q ? names : names.filter(n => n === activeCat);
+    const out = [];
+    for (const g of catsToShow) {
+      const list = (groups.get(g) || []).filter(l => !q || (l.title + ' ' + (l.desc || '')).toLowerCase().includes(q));
+      if (!list.length) continue;
+      out.push(h('div.admin-sec',
+        h('h3.admin-h', g),
+        h('div.admin-grid', list.map(l =>
+          h('a.card.pad.admin-tile', { href: l.href },
+            h('span.admin-ic', icon(l.icon || 'settings', 20)),
+            h('div', { style: 'min-width:0' }, h('b', l.title), h('div.small.muted', l.desc || '')),
+          ))),
+      ));
+    }
+    sectionsHost.replaceChildren(...(out.length ? out : [ui.card(ui.empty('Ничего не найдено', 'search'))]));
+  }
+
+  function renderTabs() {
+    const allCats = [['all', 'Все'], ...names.map(n => [n, n])];
+    catTabs.replaceChildren(...allCats.map(([id, label]) =>
+      h('button.tab' + (activeCat === id ? '.active' : ''), {
+        type: 'button',
+        onclick: () => { activeCat = id; renderTabs(); renderSections(); },
+      }, label),
+    ));
+  }
+
+  searchIn.oninput = () => { searchQ = searchIn.value; renderSections(); };
+  renderTabs();
+  renderSections();
 
   const kpi = ov ? h('div.stat-grid',
     h('a.card.pad.stat', { href: '/admin/users' }, h('div.small.muted', 'Пользователей'), h('div.stat-num', fmt.num(ov.users))),
     h('a.card.pad.stat', { href: '/admin/users?filter=online' }, h('div.small.muted', 'Онлайн'), h('div.stat-num', { style: { color: 'var(--ok)' } }, fmt.num(ov.online))),
-    h('a.card.pad.stat', { href: '/admin/users?filter=verified' }, h('div.small.muted', 'Верифицировано'), h('div.stat-num', fmt.num(ov.verified))),
-    h('a.card.pad.stat', { href: '/admin/users?filter=2fa' }, h('div.small.muted', 'С защитой 2FA'), h('div.stat-num', fmt.num(ov.totp))),
-    h('a.card.pad.stat', { href: '/admin/banlist' }, h('div.small.muted', 'Активных банов'), h('div.stat-num', fmt.num(ov.bans))),
-    h('a.card.pad.stat', { href: '/admin/spam' }, h('div.small.muted', 'Жалоб'), h('div.stat-num', { style: ov.spam > 0 ? { color: 'var(--danger)' } : null }, fmt.num(ov.spam)))) : null;
+    h('a.card.pad.stat', { href: '/admin/banlist' }, h('div.small.muted', 'Банов'), h('div.stat-num', fmt.num(ov.bans))),
+    h('a.card.pad.stat', { href: '/admin/spam' }, h('div.small.muted', 'Жалоб'), h('div.stat-num', { style: ov.spam > 0 ? { color: 'var(--danger)' } : null }, fmt.num(ov.spam))),
+  ) : null;
 
-  return [ui.pageHead('Панель управления'), kpi, ...names.map(g => h('div.admin-sec', h('h3.admin-h', g), h('div.admin-grid', groups.get(g).map(l =>
-    h('a.card.pad.admin-tile', { href: l.href }, h('span.admin-ic', icon(l.icon || 'settings', 22)), h('div', h('b', l.title), h('div.small.muted', l.desc || ''))))))),
-    links.length ? null : ui.card(ui.empty('Нет доступных разделов', 'lock'))];
+  return [
+    ui.pageHead('Панель управления'),
+    kpi,
+    searchIn,
+    catTabs,
+    sectionsHost,
+  ];
 }, { auth: true, access: 'adm_panel_show' });
 
 // ───────── управление аккаунтами (живой поиск без перезагрузки)
@@ -146,6 +198,17 @@ router.add('/admin/users', async ctx => {
             },
           }) : null,
           it.can_edit ? ui.btn('Ред.', { ic: 'edit', small: true, href: '/admin/user/' + u.id }) : null,
+          state.user && state.user.level >= 10 && u.id !== state.user.id ? ui.btn('', {
+            ic: 'eye', small: true, title: 'Войти как этот пользователь',
+            onclick: async () => {
+              if (!(await ui.confirm(`Войти в режим просмотра от имени «${u.nick}»?`))) return;
+              await api.post('/api/admin/impersonate', { user_id: u.id });
+              await refreshMe();
+              events.restart();
+              ui.ok('Режим просмотра: ' + u.nick);
+              router.go('/', true);
+            },
+          }) : null,
           (can('user_ban_set') || can('user_ban_set_h')) && u.id !== state.user.id ? ui.btn('', { ic: 'gavel', small: true, title: 'Бан', href: '/admin/ban/' + u.id }) : null));
     })));
     pagerEl.replaceChildren(ui.pager(d, { onPage: p => { page = p; load(); } }));
@@ -448,3 +511,371 @@ router.add('/admin/backup', async ctx => {
   return [crumbs({ title: 'Резервная копия' }), ui.pageHead('Резервная копия'), h('div.card.pad.stack', h('p', 'Архив содержит полный SQL-дамп базы данных MySQL / MariaDB (загруженные файлы в него не входят).'),
     h('a.btn.primary', { href: '/api/admin/backup', download: '' }, icon('download', 16), h('span', 'Скачать SQL-дамп (.zip)')))];
 }, { auth: true, access: 'adm_mysql' });
+
+// ───────── внешние JS-плагины (без перекомпиляции)
+router.add('/admin/plugins', async ctx => {
+  ctx.title('Плагины и расширения');
+  const d = await api.get('/api/admin/plugins');
+  const items = d.items || [];
+
+  const fileIn = h('input.input', { type: 'file', accept: '.zip', style: 'max-width:300px' });
+  const uploadBtn = ui.btn('Установить .zip', {
+    ic: 'upload', kind: 'primary',
+    onclick: async () => {
+      if (!fileIn.files || !fileIn.files[0]) { ui.toast('Выберите .zip архив с плагином', 'error'); return; }
+      const fd = new FormData();
+      fd.append('file', fileIn.files[0]);
+      const r = await api.upload('/api/admin/plugins/upload', fd);
+      ui.ok('Плагин «' + r.id + '» установлен! Включите его ниже.');
+      router.render();
+    },
+  });
+
+  const demoBtn = ui.btn('Установить демо-плагин', {
+    ic: 'zap',
+    onclick: async () => {
+      await api.post('/api/admin/plugins/install-demo');
+      ui.ok('Демо-плагин hello-board установлен и запущен! Обновите страницу (F5), чтобы загрузить его JS/меню.');
+      router.render();
+    },
+  });
+
+  function openSettingsModal(p) {
+    const specs = (p.manifest && p.manifest.settings) || [];
+    const cfg = Object.assign({}, p.config || {});
+    const fields = specs.map(s => {
+      const curVal = cfg[s.key] !== undefined ? cfg[s.key] : s.default;
+      let ctrl;
+      if (s.type === 'bool') {
+        const cb = h('input', { type: 'checkbox', checked: !!curVal, onchange: () => { cfg[s.key] = cb.checked; } });
+        return h('label.check', cb, h('span', h('b', s.label || s.key), s.help ? h('div.hint', s.help) : null));
+      } else if (s.type === 'textarea') {
+        ctrl = h('textarea.input', { value: S(curVal), oninput: e => { cfg[s.key] = e.target.value; } });
+      } else if (s.type === 'select' && Array.isArray(s.options)) {
+        ctrl = h('select.input', { onchange: e => { cfg[s.key] = e.target.value; } },
+          s.options.map(opt => h('option', { value: opt, selected: S(curVal) === S(opt) }, opt)));
+      } else if (s.type === 'number') {
+        ctrl = h('input.input', { type: 'number', value: S(curVal ?? 0), oninput: e => { cfg[s.key] = Number(e.target.value); } });
+      } else {
+        ctrl = h('input.input', { type: 'text', value: S(curVal), oninput: e => { cfg[s.key] = e.target.value; } });
+      }
+      return h('div.field', h('label', s.label || s.key), ctrl, s.help ? h('div.hint', s.help) : null);
+    });
+    const mo = ui.modal({
+      title: 'Настройки: ' + ((p.manifest && p.manifest.name) || p.id),
+      body: h('div.stack',
+        ...fields,
+        h('div.row',
+          ui.btn('Сохранить настройки', {
+            ic: 'check', kind: 'primary',
+            onclick: async () => {
+              await api.put('/api/admin/plugins/' + encodeURIComponent(p.id) + '/config', cfg);
+              ui.ok('Настройки плагина сохранены');
+              mo.close();
+              router.render();
+            },
+          }),
+        ),
+      ),
+    });
+  }
+
+  function openLogsModal(p) {
+    const lines = p.logs || [];
+    ui.modal({
+      title: 'Логи плагина: ' + p.id,
+      wide: true,
+      body: h('div.stack',
+        p.error ? h('div.bb-box.bb-box-danger', 'Последняя ошибка: ', p.error) : null,
+        lines.length
+          ? h('pre.bb-code', { style: 'max-height:55vh;margin:0' }, lines.join('\n'))
+          : h('div.muted.small', 'Логи пусты'),
+      ),
+    });
+  }
+
+  const cards = items.length ? items.map(p => {
+    const mf = p.manifest || {};
+    const perms = mf.permissions || [];
+    const adminPages = mf.admin_pages || [];
+    const hasSettings = (mf.settings || []).length > 0;
+    const hasLogs = ((p.logs || []).length > 0) || !!p.error;
+    return h('div.card.pad.stack',
+      h('div.row',
+        h('div.grow',
+          h('div.row',
+            h('b', { style: 'font-size:1.05rem' }, mf.name || p.id),
+            h('span.badge', 'v' + (mf.version || '1.0.0')),
+            h('span.badge' + (p.enabled && p.running ? '.ok' : p.error ? '.danger' : ''), p.enabled && p.running ? 'Активен' : p.error ? 'Ошибка' : 'Отключён'),
+          ),
+          h('div.small.muted', mf.description || 'Без описания', mf.author ? ' · Автор: ' + mf.author : '', ' · ID: ' + p.id),
+        ),
+      ),
+      p.error ? h('div.bb-box.bb-box-danger.small', p.error) : null,
+      perms.length ? h('div.row', h('span.small.muted', 'Права:'), ...perms.map(pm => h('span.badge.primary', pm))) : null,
+      h('div.row',
+        ui.btn(p.enabled ? 'Выключить' : 'Включить', {
+          small: true, kind: p.enabled ? '' : 'primary',
+          onclick: async () => {
+            const r = await api.post('/api/admin/plugins/' + encodeURIComponent(p.id) + '/toggle');
+            ui.ok(r.enabled ? 'Плагин включён (обновите страницу F5 для подгрузки его JS/меню)' : 'Плагин выключен');
+            router.render();
+          },
+        }),
+        p.enabled ? ui.btn('Перезагрузить', {
+          small: true,
+          onclick: async () => {
+            await api.post('/api/admin/plugins/' + encodeURIComponent(p.id) + '/reload');
+            ui.ok('Код плагина перезагружен с диска');
+            router.render();
+          },
+        }) : null,
+        hasSettings ? ui.btn('Настройки', { small: true, ic: 'settings', onclick: () => openSettingsModal(p) }) : null,
+        hasLogs ? ui.btn('Логи', { small: true, onclick: () => openLogsModal(p) }) : null,
+        ...(p.enabled ? adminPages.map(ap => ui.btn(ap.title || 'Страница админки', { small: true, kind: 'primary', href: ap.href })) : []),
+        ui.btn('Удалить', {
+          small: true, kind: 'danger', ic: 'trash',
+          onclick: async () => {
+            if (!(await ui.confirm(`Удалить плагин «${mf.name || p.id}» и все его данные?`, { danger: true }))) return;
+            await api.del('/api/admin/plugins/' + encodeURIComponent(p.id));
+            ui.ok('Плагин удалён');
+            router.render();
+          },
+        }),
+      ),
+    );
+  }) : [ui.card(ui.empty('Плагинов пока нет. Загрузите .zip архив или установите встроенный демо-плагин!', 'grid'))];
+
+  return [
+    crumbs({ title: 'Плагины' }),
+    ui.pageHead('Плагины (внешние JS-модули)', demoBtn),
+    h('div.card.pad.stack',
+      h('div.small.muted', 'Устанавливайте сторонние модули без перекомпиляции и перезапуска сервера. Папка на сервере: ', h('code.bb-mono', d.dir || '')),
+      h('div.row', fileIn, uploadBtn),
+    ),
+    ...cards,
+  ];
+}, { auth: true, access: 'adm_set_sys' });
+
+// ───────── рассылка уведомлений пользователям (с BB-кодами, таргетингом и редактированием)
+router.add('/admin/broadcast', async ctx => {
+  ctx.title('Рассылка уведомлений');
+  const d = await api.get('/api/admin/broadcast');
+  const groups = d.groups || [];
+  const counts = d.counts || { all: 0, vip: 0, online: 0 };
+  const items = d.items || [];
+
+  let target = 'all';
+  const selectedGroups = new Set();
+
+  const titleIn = h('input.input', { placeholder: 'Например: Важное обновление сайта!', maxlength: 120 });
+  const linkIn = h('input.input', { placeholder: '/news или https://… (необязательно)', maxlength: 200 });
+  const editor = ui.bbEditor({ rows: 6, maxlength: 4000, placeholder: 'Текст уведомления — доступны все BB-коды, цвета, спойлеры, цитаты и смайлы…' });
+  const estBadge = h('span.badge.primary', '');
+  const groupsWrap = h('div.stack-s', { style: 'display:none' });
+  const previewWrap = h('div.card.pad', { style: 'display:none;background:var(--bg-sunken);border-left:3px solid var(--accent)' });
+
+  function calcEst() {
+    if (target === 'all') return counts.all || 0;
+    if (target === 'vip') return counts.vip || 0;
+    if (target === 'online') return counts.online || 0;
+    let sum = 0;
+    groups.forEach(g => { if (selectedGroups.has(g.id)) sum += (g.count || 0); });
+    return sum;
+  }
+
+  function updateEst() {
+    const n = calcEst();
+    estBadge.textContent = `Получателей: ${fmt.num(n)}`;
+  }
+
+  const targetDefs = [
+    ['all', `🌍 Всем (${fmt.num(counts.all)})`],
+    ['groups', '👥 Выбрать группы'],
+    ['vip', `👑 Только VIP (${fmt.num(counts.vip)})`],
+    ['online', `🟢 Онлайн сейчас (${fmt.num(counts.online)})`],
+  ];
+  const targetChips = h('div.chips');
+  function drawTargets() {
+    targetChips.replaceChildren(...targetDefs.map(([id, label]) =>
+      h('button.chip' + (target === id ? '.active' : ''), {
+        type: 'button',
+        onclick: () => {
+          target = id;
+          groupsWrap.style.display = target === 'groups' ? '' : 'none';
+          drawTargets();
+          updateEst();
+        },
+      }, label),
+    ));
+  }
+
+  const groupCbs = new Map();
+  const groupBoxes = h('div.checks', ...groups.map(g => {
+    const cb = h('input', {
+      type: 'checkbox',
+      onchange: () => {
+        if (cb.checked) selectedGroups.add(g.id);
+        else selectedGroups.delete(g.id);
+        updateEst();
+      },
+    });
+    groupCbs.set(g.id, cb);
+    return h('label.check', cb, h('span', h('b', g.name), h('span.small.muted', ` (${fmt.num(g.count)})`)));
+  }));
+
+  groupsWrap.append(
+    h('div.row',
+      h('span.small.muted', 'Быстрый выбор:'),
+      ui.btn('Обычные пользователи', {
+        small: true,
+        onclick: () => {
+          selectedGroups.clear();
+          groups.forEach(g => { const ok = g.level === 0; if (ok) selectedGroups.add(g.id); groupCbs.get(g.id).checked = ok; });
+          updateEst();
+        },
+      }),
+      ui.btn('Персонал (модеры и админы)', {
+        small: true,
+        onclick: () => {
+          selectedGroups.clear();
+          groups.forEach(g => { const ok = g.level >= 1; if (ok) selectedGroups.add(g.id); groupCbs.get(g.id).checked = ok; });
+          updateEst();
+        },
+      }),
+      ui.btn('Все группы', {
+        small: true,
+        onclick: () => {
+          groups.forEach(g => { selectedGroups.add(g.id); groupCbs.get(g.id).checked = true; });
+          updateEst();
+        },
+      }),
+    ),
+    groupBoxes,
+  );
+
+  drawTargets();
+  updateEst();
+
+  const previewBtn = ui.btn('Предпросмотр', {
+    ic: 'eye',
+    onclick: async () => {
+      const raw = editor.value.trim();
+      if (!raw) { ui.toast('Введите текст для предпросмотра', 'error'); return; }
+      const r = await api.post('/api/admin/broadcast/preview', { raw });
+      const htmlEl = h('div.text');
+      htmlEl.innerHTML = r.html || '';
+      previewWrap.style.display = '';
+      previewWrap.replaceChildren(
+        h('div.small.muted', { style: 'margin-bottom:6px' }, '👁 Предпросмотр уведомления:'),
+        titleIn.value.trim() ? h('div', { style: 'font-weight:700;margin-bottom:4px' }, titleIn.value.trim()) : null,
+        htmlEl,
+        linkIn.value.trim() ? h('div', { style: 'margin-top:8px' }, h('span.btn.sm.primary', 'Перейти →')) : null,
+      );
+    },
+  });
+
+  const sendBtn = ui.btn('Отправить рассылку', {
+    ic: 'send', kind: 'primary',
+    onclick: async () => {
+      const title = titleIn.value.trim();
+      const raw = editor.value.trim();
+      const link = linkIn.value.trim();
+      if (!title) { ui.toast('Введите заголовок уведомления', 'error'); return; }
+      if (!raw) { ui.toast('Введите текст уведомления', 'error'); return; }
+      if (target === 'groups' && selectedGroups.size === 0) { ui.toast('Выберите хотя бы одну группу', 'error'); return; }
+      const est = calcEst();
+      if (!(await ui.confirm(`Отправить уведомление «${title}» (${fmt.num(est)} получателей)?`))) return;
+      const r = await api.post('/api/admin/broadcast', {
+        title, raw, link, target,
+        group_ids: [...selectedGroups],
+      });
+      ui.ok(`Рассылка отправлена (${fmt.num(r.sent)} чел.)!`);
+      router.render();
+    },
+  });
+
+  function openEditModal(it) {
+    const eTitle = h('input.input', { value: it.title || '', maxlength: 120 });
+    const eLink = h('input.input', { value: it.link || '', maxlength: 200, placeholder: '/news или https://…' });
+    const eEd = ui.bbEditor({ value: it.raw || '', rows: 6, maxlength: 4000 });
+    const mo = ui.modal({
+      title: 'Редактировать рассылку',
+      wide: true,
+      body: h('div.stack',
+        h('div.small.muted', 'Изменения мгновенно обновятся в уведомлениях у всех получателей.'),
+        h('div.field', h('label', 'Заголовок'), eTitle),
+        h('div.field', h('label', 'Текст уведомления (BB-коды)'), eEd.el),
+        h('div.field', h('label', 'Ссылка (необязательно)'), eLink),
+        h('div.row',
+          ui.btn('Сохранить изменения', {
+            ic: 'check', kind: 'primary',
+            onclick: async () => {
+              await api.put('/api/admin/broadcast/' + it.id, {
+                title: eTitle.value.trim(),
+                raw: eEd.value.trim(),
+                link: eLink.value.trim(),
+              });
+              ui.ok('Рассылка обновлена');
+              mo.close();
+              router.render();
+            },
+          }),
+        ),
+      ),
+    });
+  }
+
+  const historyList = items.length
+    ? h('div.list', items.map(it => {
+      const htmlEl = h('div.text', { style: 'margin-top:6px' });
+      htmlEl.innerHTML = it.html || '';
+      return h('div.list-item', { style: 'align-items:flex-start' },
+        it.author ? ui.avatar(it.author, 36) : null,
+        h('div.main',
+          h('div.row', { style: 'gap:6px' },
+            h('b', it.title),
+            h('span.badge.primary', it.audience || it.target),
+            h('span.badge.ok', `${fmt.num(it.sent_count)} чел.`),
+          ),
+          h('div.meta', it.author ? ui.userLink(it.author) : '', ' · ', fmt.ago(it.created), it.updated && it.updated > it.created ? ' (ред.)' : ''),
+          htmlEl,
+          it.link ? h('div.small', { style: 'margin-top:4px' }, 'Ссылка: ', h('a', { href: it.link }, it.link)) : null,
+        ),
+        h('div.row', { style: 'gap:6px;flex:none' },
+          ui.btn('Изменить', { small: true, ic: 'edit', onclick: () => openEditModal(it) }),
+          ui.btn('', {
+            small: true, kind: 'danger', ic: 'trash', title: 'Удалить рассылку и уведомления',
+            onclick: async () => {
+              if (!(await ui.confirm('Удалить рассылку и убрать её из уведомлений всех пользователей?', { danger: true }))) return;
+              await api.del('/api/admin/broadcast/' + it.id);
+              ui.ok('Рассылка удалена');
+              router.render();
+            },
+          }),
+        ),
+      );
+    }))
+    : ui.empty('Рассылок ещё не было', 'bell');
+
+  return [
+    crumbs({ title: 'Рассылка уведомлений' }),
+    ui.pageHead('Рассылка уведомлений', estBadge),
+    h('div.card',
+      h('div.card-title', icon('send', 17), 'Новое уведомление'),
+      h('div.card-body.stack',
+        h('div.field', h('label', 'Кому отправить'), targetChips),
+        groupsWrap,
+        h('div.field', h('label', 'Заголовок уведомления'), titleIn),
+        h('div.field', h('label', 'Текст уведомления (поддерживаются все BB-коды и смайлы)'), editor.el),
+        h('div.field', h('label', 'Ссылка для кнопки «Перейти» (необязательно)'), linkIn),
+        previewWrap,
+        h('div.row', sendBtn, previewBtn),
+      ),
+    ),
+    h('div.card',
+      h('div.card-title', icon('clock', 17), 'История рассылок'),
+      historyList,
+    ),
+  ];
+}, { auth: true, access: 'adm_panel_show' });

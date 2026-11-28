@@ -59,7 +59,11 @@ func (a *App) registerCoreRoutes() {
 		if c.user == nil {
 			return c.JSON(map[string]any{"user": nil, "config": a.Cfg.Public()})
 		}
-		return c.JSON(map[string]any{"user": a.MyInfo(c.user), "config": a.Cfg.Public()})
+		info := a.MyInfo(c.user)
+		if a.IsImpersonating(c) {
+			info["impersonating"] = true
+		}
+		return c.JSON(map[string]any{"user": info, "config": a.Cfg.Public()})
 	})
 	a.GET("/api/counters", func(c *Ctx) error {
 		if c.user == nil {

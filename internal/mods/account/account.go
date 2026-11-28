@@ -142,6 +142,57 @@ func Register(a *core.App) {
 		return c.OK()
 	})
 
+	// ---------- мультиаккаунт: список, переключение и удаление сохранённых аккаунтов
+	a.GET("/api/accounts", func(c *core.Ctx) error {
+		curUID := c.UID()
+		sessions := a.SavedAccounts(c)
+		items := make([]map[string]any, 0, len(sessions))
+		for _, s := range sessions {
+			notifCnt := a.T.Notifications.Count(func(n *model.Notification) bool { return n.IDUser == s.UserID && n.Read == 0 })
+			items = append(items, map[string]any{
+				"user":         a.Ref(s.UserID),
+				"active":       s.UserID == curUID,
+				"unread_notif": notifCnt,
+				"last":         s.Last,
+			})
+		}
+		return c.JSON(map[string]any{
+			"items": items,
+			"max":   8,
+		})
+	})
+
+	a.POST("/api/accounts/switch", func(c *core.Ctx) error {
+		var in struct {
+			UserID int64 `json:"user_id"`
+		}
+		if err := c.Bind(&in); err != nil {
+			return err
+		}
+		if in.UserID <= 0 {
+			return core.ErrBad("Укажите аккаунт")
+		}
+		u, err := a.SwitchAccount(c, in.UserID)
+		if err != nil {
+			return err
+		}
+		return c.JSON(map[string]any{"ok": true, "user": a.MyInfo(&u)})
+	})
+
+	a.POST("/api/accounts/remove", func(c *core.Ctx) error {
+		var in struct {
+			UserID int64 `json:"user_id"`
+		}
+		if err := c.Bind(&in); err != nil {
+			return err
+		}
+		if in.UserID <= 0 {
+			return core.ErrBad("Укажите аккаунт")
+		}
+		nextUID := a.RemoveAccount(c, in.UserID)
+		return c.JSON(map[string]any{"ok": true, "switched_to": nextUID})
+	})
+
 	// ---------- регистрация
 	a.POST("/api/register", func(c *core.Ctx) error {
 		if c.User() != nil {

@@ -179,24 +179,311 @@ async function renderVIPPage(ctx) {
 router.add('/vip', renderVIPPage, { auth: true });
 router.add('/user/vip', renderVIPPage, { auth: true });
 
-// ───────── магазин услуг
+// ───────── DCMS Банк, виртуальная карта, магазин услуг и история операций
+if (!document.querySelector('link[href="/css/bank.css"]')) {
+  document.head.append(h('link', { rel: 'stylesheet', href: '/css/bank.css' }));
+}
+
+const fmtCardNum = num => String(num || '').replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ');
+const maskCardNum = num => {
+  const s = String(num || '').replace(/\D/g, '');
+  if (s.length < 8) return fmtCardNum(s);
+  return `${s.slice(0, 4)} •••• •••• ${s.slice(-4)}`;
+};
+const validThru = ts => {
+  const d = ts ? new Date((ts + 5 * 365 * 86400) * 1000) : new Date(Date.now() + 5 * 365 * 86400 * 1000);
+  return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getFullYear()).slice(-2)}`;
+};
+
 const badgeOn = on => h('span.badge' + (on ? '.ok' : '.danger'), on ? 'Активна' : 'Купить');
+
 router.add('/user/money', async ctx => {
-  ctx.title('Магазин услуг');
-  const reload = () => { router.render(); };
+  ctx.title('DCMS Банк и услуги');
+  const tab = ctx.query.tab || 'card';
+  const histFilter = ctx.query.f || 'all';
+  const reload = (nextTab = tab, nextF = histFilter) => {
+    const q = new URLSearchParams();
+    if (nextTab && nextTab !== 'card') q.set('tab', nextTab);
+    if (nextTab === 'history' && nextF && nextF !== 'all') q.set('f', nextF);
+    const qs = q.toString();
+    router.go('/user/money' + (qs ? '?' + qs : ''), true);
+  };
+
   const d = await api.get('/api/money');
-  const n = h('select.input', { style: { width: 'auto', maxWidth: '100%' } }, Array.from({ length: 20 }, (_, k) => h('option', { value: k + 1 }, `${k + 1} ${cur(d)} — ${(k + 1) * d.balls_per_coin} баллов`)));
-  return [ui.pageHead('Магазин услуг'),
-    h('div.card.pad', h('div.row', h('div.grow', h('div.small.muted', 'Активность'), h('div.h2', String(d.balls), ' ', h('small.muted', 'баллов'))), h('div.grow', h('div.small.muted', 'Баланс'), h('div.h2', String(d.money), ' ', h('small.muted', cur(d))))),
-      h('div.row.nowrap', n, ui.btn('Обменять баллы', { ic: 'plus', kind: 'primary', onclick: async () => { await api.post('/api/money/exchange', { n: +n.value }); ui.ok('Пополнение счёта произведено'); reload(); } })),
-      d.is_vip ? h('div.small', { style: { marginTop: '6px', color: 'var(--ok)' } }, '👑 Действует VIP-курс обмена: 400 баллов за монету (-20%)') : null),
-    ui.card(h('div.list',
-      h('a.list-item', { href: '/vip' }, h('span', { style: { fontSize: '1.35rem' } }, '👑'),
-        h('div.main', h('div.title', 'VIP-подписка'), h('div.small.muted', d.is_vip ? 'Активна до ' + fmt.datetime(d.vip_until) + ' · Настроить привилегии' : 'Иконка, цвет ника, обложки, Топ знакомств, невидимка и др. (скидки до 30%)')),
-        badgeOn(d.is_vip)),
-      h('a.list-item', { href: '/user/money/plus5' }, icon('star', 22), h('div.main', h('div.title', 'Оценка 5+'), d.is_plus5 ? h('div.small.muted', 'до ' + fmt.datetime(d.plus5_until)) : h('div.small.muted', 'Также входит бесплатно в VIP-подписку')), badgeOn(d.is_plus5)),
-      h('a.list-item', { href: '/user/money/translate' }, icon('send', 22), h('div.main', h('div.title', 'Перевод другому пользователю')), h('span.badge', 'карта')))),
-    h('div.card.pad.small.muted', 'Номер вашей карты для получения переводов: ', h('b', d.card.replace(/(\d{4})(?=\d)/g, '$1 ')))];
+  const rawCard = d.card || '';
+  const prettyCard = fmtCardNum(rawCard);
+
+  const tabs = h('div.tabs',
+    h('button.tab' + (tab === 'card' ? '.active' : ''), { type: 'button', onclick: () => reload('card') }, '💳 Карта и переводы'),
+    h('button.tab' + (tab === 'services' ? '.active' : ''), { type: 'button', onclick: () => reload('services') }, '🛍️ Магазин услуг'),
+    h('button.tab' + (tab === 'history' ? '.active' : ''), { type: 'button', onclick: () => reload('history', histFilter) }, '📜 История операций'),
+  );
+
+  const out = [
+    ui.pageHead('DCMS Банк и услуги',
+      h('span.badge.primary', `${fmt.num(d.money)} ${cur(d)}`),
+      h('span.badge', `${fmt.num(d.balls)} баллов`),
+    ),
+    tabs,
+  ];
+
+  // ── Вкладка 1: Виртуальная банковская карта + Перевод + Обменник
+  if (tab === 'card') {
+    const savedSkin = localStorage.getItem('dcms_card_skin') || (d.is_vip ? 'vip' : 'indigo');
+    let skin = savedSkin === 'vip' && !d.is_vip ? 'indigo' : savedSkin;
+    let revealed = false;
+
+    const numEl = h('div.bk-num', {
+      title: 'Нажмите, чтобы скопировать номер карты',
+      onclick: async () => {
+        try { await navigator.clipboard.writeText(rawCard); } catch {}
+        ui.ok('Номер карты скопирован: ' + prettyCard);
+      },
+    }, maskCardNum(rawCard));
+
+    const eyeBtn = h('button.bk-card-btn', {
+      type: 'button',
+      onclick: () => {
+        revealed = !revealed;
+        numEl.textContent = revealed ? prettyCard : maskCardNum(rawCard);
+        eyeBtn.textContent = revealed ? 'Скрыть' : 'Показать';
+      },
+    }, 'Показать');
+
+    const copyCardBtn = h('button.bk-card-btn', {
+      type: 'button',
+      onclick: async () => {
+        try { await navigator.clipboard.writeText(rawCard); } catch {}
+        ui.ok('Номер карты скопирован');
+      },
+    }, 'Копировать');
+
+    const cardEl = h('div.bk-card' + (skin !== 'indigo' ? '.skin-' + skin : ''),
+      h('div.bk-top',
+        h('div.bk-brand', d.is_vip ? '👑 DCMS PAY VIP' : 'DCMS PAY'),
+        h('div.row', { style: 'gap:6px' }, eyeBtn, copyCardBtn),
+      ),
+      h('div.bk-chip-row',
+        h('div.bk-chip'),
+        h('div.bk-balance',
+          h('div.bk-balance-val', `${fmt.num(d.money)} ${cur(d)}`),
+          h('div.bk-balance-sub', `${fmt.num(d.balls)} баллов активности`),
+        ),
+      ),
+      h('div.bk-num-row', numEl),
+      h('div.bk-bottom',
+        h('div', h('div.bk-lbl', 'Владелец карты'), h('div.bk-holder', d.holder || (me() && me().nick) || 'USER')),
+        h('div', { style: 'text-align:right' }, h('div.bk-lbl', 'Valid Thru'), h('div', { style: 'font-weight:700;font-size:.9rem' }, validThru(d.card_since))),
+      ),
+    );
+
+    const skinsList = [
+      ['indigo', 'Индиго', 'linear-gradient(135deg,#4f46e5,#a855f7)'],
+      ['emerald', 'Изумруд', 'linear-gradient(135deg,#065f46,#14b8a6)'],
+      ['sunset', 'Закат', 'linear-gradient(135deg,#be123c,#f59e0b)'],
+    ];
+    if (d.is_vip) skinsList.push(['vip', 'VIP Black Gold', 'linear-gradient(135deg,#0f172a,#eab308)']);
+
+    const skinDots = skinsList.map(([id, title, bg]) => {
+      const btn = h('button.bk-skin-dot' + (skin === id ? '.active' : ''), {
+        type: 'button', title, style: `background:${bg}`,
+        onclick: () => {
+          skin = id;
+          localStorage.setItem('dcms_card_skin', id);
+          cardEl.className = 'bk-card' + (id !== 'indigo' ? ' skin-' + id : '');
+          skinDots.forEach((b, i) => b.classList.toggle('active', skinsList[i][0] === id));
+        },
+      });
+      return btn;
+    });
+
+    // Форма быстрого перевода
+    const trCard = h('input.input', {
+      placeholder: '4444 0000 0000 0000', maxlength: 19, inputmode: 'numeric',
+      oninput: e => { e.target.value = fmtCardNum(e.target.value.slice(0, 19)); },
+    });
+    const trCur = h('select.input',
+      h('option', { value: 'coins' }, `${cur(d)} (баланс: ${d.money})`),
+      h('option', { value: 'balls' }, `баллы (баланс: ${d.balls})`),
+    );
+    const trAmt = h('input.input', { type: 'number', min: 1, placeholder: 'Сумма' });
+    const trNote = h('input.input', { placeholder: 'Комментарий к переводу (необязательно)', maxlength: 120 });
+
+    const transferCard = h('div.card',
+      h('div.card-title', icon('send', 17), 'Перевод по номеру карты'),
+      h('div.card-body.stack',
+        h('div.field', h('label', 'Номер карты получателя'), trCard),
+        h('div.grid.c2',
+          h('div.field', h('label', 'Валюта'), trCur),
+          h('div.field', h('label', 'Сумма'), trAmt),
+        ),
+        h('div.field', h('label', 'Комментарий'), trNote),
+        ui.btn('Отправить перевод', {
+          ic: 'send', kind: 'primary',
+          onclick: async () => {
+            await api.post('/api/money/transfer', {
+              card: trCard.value,
+              amount: +trAmt.value,
+              currency: trCur.value,
+              note: trNote.value.trim(),
+            });
+            ui.ok('Перевод успешно выполнен');
+            reload('card');
+          },
+        }),
+      ),
+    );
+
+    // Обмен баллов на монеты
+    const exSelect = h('select.input', { style: { flex: '1', minWidth: '200px' } },
+      Array.from({ length: 20 }, (_, k) => h('option', { value: k + 1 }, `${k + 1} ${cur(d)} — ${(k + 1) * d.balls_per_coin} баллов`)));
+
+    const exchangeCard = h('div.card',
+      h('div.card-title', icon('coins', 17), 'Обмен баллов на монеты'),
+      h('div.card-body.stack',
+        h('div.row',
+          exSelect,
+          ui.btn('Обменять', {
+            ic: 'plus', kind: 'primary',
+            onclick: async () => {
+              await api.post('/api/money/exchange', { n: +exSelect.value });
+              ui.ok('Пополнение счёта произведено');
+              reload('card');
+            },
+          }),
+        ),
+        d.is_vip
+          ? h('div.small.ok', '👑 Действует VIP-курс обмена: 400 баллов за монету (-20%)')
+          : h('div.small.muted', `Текущий курс: ${d.balls_per_coin} баллов за 1 ${cur(d)}. С VIP-подпиской — на 20% выгоднее!`),
+      ),
+    );
+
+    const promoIn = h('input.input', { placeholder: 'Введите промокод (например: VIP2026)', maxlength: 32, style: 'flex:1;min-width:180px;text-transform:uppercase' });
+    const promoCard = h('div.card',
+      h('div.card-title', icon('gift', 17), 'Активировать промокод'),
+      h('div.card-body',
+        h('div.row', promoIn, ui.btn('Активировать', {
+          ic: 'check', kind: 'primary',
+          onclick: async () => {
+            const code = promoIn.value.trim();
+            if (!code) { ui.toast('Введите промокод', 'error'); return; }
+            const r = await api.post('/api/promos/redeem', { code });
+            ui.ok('Промокод активирован: ' + (r.reward || 'награда начислена!'));
+            promoIn.value = '';
+            reload('card');
+          },
+        })),
+      ),
+    );
+
+    out.push(
+      h('div.bk-hero',
+        h('div',
+          cardEl,
+          h('div.bk-skins', h('span.small.muted', 'Дизайн карты:'), ...skinDots),
+        ),
+        transferCard,
+      ),
+      exchangeCard,
+      promoCard,
+    );
+  }
+
+  // ── Вкладка 2: Магазин услуг (вынесено в отдельное меню)
+  if (tab === 'services') {
+    out.push(
+      h('div.card',
+        h('div.card-title', icon('shopping-bag', 17), 'Платные услуги и привилегии'),
+        h('div.list',
+          h('a.list-item', { href: '/vip' },
+            h('span', { style: { fontSize: '1.4rem', width: '32px', textAlign: 'center' } }, '👑'),
+            h('div.main',
+              h('div.title', 'VIP-подписка'),
+              h('div.meta', d.is_vip ? 'Активна до ' + fmt.datetime(d.vip_until) + ' · Настроить привилегии' : 'Золотая карта, корона, цвет ника, обложки, скидка 20% на обмен и др.'),
+            ),
+            badgeOn(d.is_vip),
+          ),
+          h('a.list-item', { href: '/user/money/plus5' },
+            icon('star', 22),
+            h('div.main',
+              h('div.title', 'Оценка 5+'),
+              h('div.meta', d.is_plus5 ? 'Активна до ' + fmt.datetime(d.plus5_until) : 'Ставьте фотографиям оценку «5+» (входит бесплатно в VIP)'),
+            ),
+            badgeOn(d.is_plus5),
+          ),
+          h('a.list-item', { href: '/shop' },
+            icon('award', 22),
+            h('div.main',
+              h('div.title', 'Магазин рамок аватара'),
+              h('div.meta', 'Красивые анимированные и неоновые рамки для вашего профиля'),
+            ),
+            h('span.badge.primary', 'Открыть'),
+          ),
+          h('a.list-item', { href: '/user/gift' },
+            icon('gift', 22),
+            h('div.main',
+              h('div.title', 'Подарки друзьям'),
+              h('div.meta', 'Отправляйте красивые подарки пользователям сайта'),
+            ),
+            h('span.badge', 'Каталог'),
+          ),
+          h('a.list-item', { href: '/pet' },
+            icon('heart', 22),
+            h('div.main',
+              h('div.title', 'Бутик одежды для питомца'),
+              h('div.meta', 'Шапки, очки, костюмы и аксессуары для вашего Тамагочи'),
+            ),
+            h('span.badge', 'Тамагочи'),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── Вкладка 3: История переводов и трат
+  if (tab === 'history') {
+    const hData = await api.get('/api/money/history', { filter: histFilter });
+    const filters = [
+      ['all', 'Все'],
+      ['in', 'Поступления'],
+      ['out', 'Переводы'],
+      ['services', 'Услуги и обмен'],
+    ];
+
+    const txList = (hData.items || []).length
+      ? h('div.list', hData.items.map(tx => {
+        const isPos = tx.amount > 0;
+        const unit = tx.currency === 'balls' ? 'баллов' : cur(d);
+        const icoCls = tx.kind === 'service' ? 'srv' : (isPos ? 'in' : 'out');
+        const icoSym = tx.kind === 'exchange' ? '🔄' : tx.kind === 'service' ? '🛍️' : (isPos ? '↓' : '↑');
+        return h('div.list-item',
+          tx.peer ? ui.avatar(tx.peer, 38) : h('div.bk-tx-ico.' + icoCls, icoSym),
+          h('div.main',
+            h('div.title', tx.title, tx.peer ? [' · ', ui.userLink(tx.peer)] : null),
+            h('div.meta', tx.note ? `${tx.note} · ` : '', fmt.ago(tx.time)),
+          ),
+          h('div.bk-tx-amt.' + (isPos ? 'pos' : 'neg'), `${isPos ? '+' : ''}${fmt.num(tx.amount)} ${unit}`),
+        );
+      }))
+      : ui.empty('Операций пока нет. Совершите перевод, обмен или покупку услуги!', 'coins');
+
+    out.push(
+      h('div.stat-grid',
+        h('div.stat-card', h('div.stat-val.ok', `+${fmt.num(hData.total_in)}`), h('div.stat-lbl', `Поступило (${cur(d)})`)),
+        h('div.stat-card', h('div.stat-val.err', `-${fmt.num(hData.total_out)}`), h('div.stat-lbl', `Потрачено (${cur(d)})`)),
+        h('div.stat-card', h('div.stat-val', fmt.num(hData.count)), h('div.stat-lbl', 'Всего операций')),
+      ),
+      h('div.chips', ...filters.map(([id, label]) =>
+        h('button.chip' + (histFilter === id ? '.active' : ''), { type: 'button', onclick: () => reload('history', id) }, label),
+      )),
+      h('div.card',
+        h('div.card-title', icon('clock', 17), 'Лента операций'),
+        txList,
+      ),
+    );
+  }
+
+  return out;
 }, { auth: true });
 
 const stavSelect = d => h('select.input', Array.from({ length: 7 }, (_, k) => h('option', { value: k + 1 }, `${k + 1} ${cur(d)} — ${k + 1} ${fmt.plural ? fmt.plural(k + 1, ['день', 'дня', 'дней']) : 'дн.'}`)));

@@ -117,6 +117,7 @@ func registerVIP(a *core.App) {
 		if !spend(a, me.ID, chosen.Price) {
 			return core.ErrBad("Недостаточно монет на счёте")
 		}
+		logTx(me.ID, 0, "service", -chosen.Price, "coins", "VIP-подписка ("+chosen.Label+")", "")
 		now := core.Now()
 		baseTime := now
 		if me.VIPUntil > now {

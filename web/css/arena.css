@@ -1,0 +1,24 @@
+/* ───────── Многопользовательская Онлайн-Арена (/arena) */
+.arena-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.arena-mode-card{display:flex;flex-direction:column;gap:5px;padding:14px;border-radius:14px;border:2px solid var(--border);background:var(--surf-2);color:var(--text);text-align:left;cursor:pointer;transition:all .15s}
+.arena-mode-card:hover{border-color:var(--accent)}
+.arena-mode-card.active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surf-2));box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 22%,transparent)}
+
+.arena-hud{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:var(--surf);border:1px solid var(--border)}
+.arena-timer{padding:5px 12px;border-radius:999px;background:var(--accent);color:#fff;font-weight:800;font-size:.9rem}
+.arena-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:2px solid var(--border);background:var(--surf-2);font-size:.82rem}
+.arena-chip.dead{opacity:.45;text-decoration:line-through}
+.arena-dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+
+.arena-board-wrap{display:flex;justify-content:center;padding:8px;border-radius:16px;background:#080b14;border:1px solid var(--border);overflow:hidden}
+.arena-canvas{max-width:100%;height:auto;border-radius:10px;display:block;touch-action:none}
+
+.arena-win{display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;border:2px solid #22c55e;background:color-mix(in srgb,#22c55e 10%,var(--surf))}
+
+.arena-touch-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:6px 4px;user-select:none}
+.arena-dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:6px}
+.arena-dpad-btn{border-radius:14px;border:1px solid var(--border);background:var(--surf);color:var(--text);font-size:1.2rem;font-weight:700;cursor:pointer;touch-action:manipulation}
+.arena-dpad-btn:active{background:var(--accent);color:#fff;transform:scale(.94)}
+.arena-bomb-btn{width:84px;height:84px;border-radius:50%;border:3px solid #f97316;background:linear-gradient(135deg,#ef4444,#f97316);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.6rem;font-weight:800;cursor:pointer;box-shadow:0 6px 18px rgba(239,68,68,.38);touch-action:manipulation}
+.arena-bomb-btn span{font-size:.66rem;letter-spacing:.05em}
+.arena-bomb-btn:active{transform:scale(.92)}

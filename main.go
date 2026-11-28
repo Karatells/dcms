@@ -16,10 +16,12 @@ import (
 	"dcms/internal/mods/account"
 	"dcms/internal/mods/admin"
 	"dcms/internal/mods/apps"
+	"dcms/internal/mods/arena"
 	"dcms/internal/mods/calls"
 	"dcms/internal/mods/chatnews"
 	"dcms/internal/mods/chats"
 	"dcms/internal/mods/content"
+	"dcms/internal/mods/easter"
 	"dcms/internal/mods/extras"
 	"dcms/internal/mods/feeds"
 	"dcms/internal/mods/files"
@@ -29,11 +31,16 @@ import (
 	"dcms/internal/mods/groups"
 	"dcms/internal/mods/music"
 	"dcms/internal/mods/oauth"
+	"dcms/internal/mods/pet"
+	"dcms/internal/mods/pixel"
+	"dcms/internal/mods/plugins"
 	"dcms/internal/mods/profile"
+	"dcms/internal/mods/radio"
 	"dcms/internal/mods/search"
 	"dcms/internal/mods/shorts"
 	"dcms/internal/mods/socialplus"
 	"dcms/internal/mods/stories"
+	"dcms/internal/mods/support"
 )
 
 //go:embed all:web
@@ -66,7 +73,7 @@ func main() {
 	// порядок важен только для зависимостей между таблицами; все модули независимы по маршрутам
 	for _, reg := range []func(*core.App){
 		account.Register, profile.Register, feeds.Register, chats.Register, extras.Register, forum.Register,
-		chatnews.Register, foto.Register, files.Register, content.Register, shorts.Register, stories.Register, groups.Register, socialplus.Register, gamify.Register, music.Register, oauth.Register, apps.Register, calls.Register, search.Register, admin.Register,
+		chatnews.Register, foto.Register, files.Register, content.Register, shorts.Register, stories.Register, groups.Register, socialplus.Register, gamify.Register, music.Register, oauth.Register, apps.Register, calls.Register, pet.Register, arena.Register, pixel.Register, radio.Register, easter.Register, plugins.Register, support.Register, search.Register, admin.Register,
 	} {
 		reg(a)
 	}

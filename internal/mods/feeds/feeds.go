@@ -308,6 +308,24 @@ func notifLink(a *core.App, me int64, n model.Notification) (string, map[string]
 		return "/id" + store.I(n.Avtor), nil
 	case "user_rating":
 		return "/user/info/who_rating/" + store.I(me), map[string]any{"title": "Оценки анкеты"}
+	case "broadcast":
+		if d, ok := a.Describe("broadcast", n.IDObject); ok {
+			m := map[string]any{"title": d.Title, "text": d.Text}
+			if d.Extra != nil {
+				m["extra"] = d.Extra
+			}
+			return d.Link, m
+		}
+	case "support_reply":
+		if d, ok := a.Describe("support", n.IDObject); ok {
+			return d.Link, map[string]any{"title": d.Title, "text": "Сотрудник техподдержки ответил на ваше обращение"}
+		}
+		return "/support", map[string]any{"title": "Техподдержка"}
+	case "support_transfer":
+		if d, ok := a.Describe("support", n.IDObject); ok {
+			return "/admin/support/" + store.I(n.IDObject), map[string]any{"title": d.Title, "text": "Тикет передан в ваш отдел"}
+		}
+		return "/admin/support", map[string]any{"title": "Тикеты техподдержки"}
 	}
 	return "", nil
 }

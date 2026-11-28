@@ -118,6 +118,7 @@ function drawTop() {
     { label: 'Моя лента', href: '/user/tape', icon: 'rss' }, { label: 'Друзья', href: '/user/frends', icon: 'users' },
     { label: 'Закладки', href: '/user/bookmark', icon: 'bookmark' }, { label: 'Баланс: ' + u.money, href: '/user/money', icon: 'coins' },
     { label: 'Настройки', href: '/user/settings', icon: 'settings' },
+    { label: 'Аккаунты (переключить)', href: '/accounts', icon: 'users' },
     can('adm_panel_show') ? { label: 'Администрирование', href: '/admin', icon: 'shield' } : null, { sep: true },
     { label: 'Выйти', icon: 'log-out', danger: true, onclick: logout },
   ]);
@@ -162,7 +163,7 @@ async function drawSide() {
 
   // 2. Разделы и медиа (сообщества, клипы, музыка, форум, фото, файлы и др. из /api/menu)
   const mediaNav = h('nav.nav', h('div.nav-title', 'Разделы и медиа'));
-  const seenUrls = new Set(['/', '/feed', '/music', '/games', '/shop', '/quests', '/vip', '/mail', '/chats']);
+  const seenUrls = new Set(['/', '/feed', '/music', '/radio', '/games', '/pet', '/arena', '/pixel', '/shop', '/quests', '/vip', '/mail', '/chats']);
   const menuItems = (state.menu || []).filter(m => m.type !== 'razd');
   // Приоритетные разделы из /api/menu (Клипы, Сообщества) ставим первыми, затем Музыку, затем остальные
   const normUrl = url => (url || '').replace(/\/+$/, '') || '/';
@@ -178,15 +179,22 @@ async function drawSide() {
   });
   firstMenu.forEach(m => mediaNav.append(h('a', { href: m.url }, icon(menuIcon(m.icon), 18), m.name, m.count ? h('span.cnt', m.count) : null)));
   mediaNav.append(mk('/music', 'music', 'Музыка'));
+  mediaNav.append(mk('/radio', 'rss', 'Онлайн-Радио'));
+  (state.plugins || []).forEach(p => (p.menu || []).filter(m => !m.section || m.section === 'media').forEach(m => mediaNav.append(mk(m.href, m.icon || 'grid', m.title))));
   restMenu.slice(0, 3).forEach(m => mediaNav.append(h('a', { href: m.url }, icon(menuIcon(m.icon), 18), m.name, m.count ? h('span.cnt', m.count) : null)));
   parts.push(mediaNav);
 
   // 3. Активность, игры и бонусы
-  parts.push(h('nav.nav', h('div.nav-title', 'Игры и бонусы'),
+  const gamesNav = h('nav.nav', h('div.nav-title', 'Игры и бонусы'),
     u ? mk('/quests', 'award', 'Задания и бонусы') : null,
+    mk('/arena', 'zap', 'Онлайн-Арена'),
+    mk('/pixel', 'grid', 'Пиксель-Баттл'),
+    mk('/pet', 'heart', 'Тамагочи'),
     mk('/games', 'dice', 'Мини-игры'),
     mk('/shop', 'shopping-bag', 'Магазин рамок'),
-    u ? mk('/vip', 'crown', 'VIP-подписка') : null));
+    u ? mk('/vip', 'crown', 'VIP-подписка') : null);
+  (state.plugins || []).forEach(p => (p.menu || []).filter(m => m.section === 'games').forEach(m => gamesNav.append(mk(m.href, m.icon || 'grid', m.title))));
+  parts.push(gamesNav);
 
   // 4. Администрирование (видимо сразу для модераторов/админов)
   if (u && can('adm_panel_show')) {
@@ -203,9 +211,12 @@ async function drawSide() {
       mk('/user/bookmark', 'bookmark', 'Закладки'),
       mk('/user/gift', 'gift', 'Подарки'),
       mk('/user/money', 'coins', 'Монеты'),
-      mk('/user/settings', 'settings', 'Настройки'));
+      mk('/user/settings', 'settings', 'Настройки'),
+      mk('/support', 'message-circle', 'Техподдержка'),
+      mk('/accounts', 'users', 'Аккаунты'));
   }
   restMenu.slice(3).forEach(m => moreNav.append(h('a', { href: m.url }, icon(menuIcon(m.icon), 18), m.name, m.count ? h('span.cnt', m.count) : null)));
+  (state.plugins || []).forEach(p => (p.menu || []).filter(m => m.section === 'more').forEach(m => moreNav.append(mk(m.href, m.icon || 'grid', m.title))));
   if (!isNativeClient()) moreNav.append(mk('/apps', 'smartphone', 'Приложения'));
   moreNav.append(mk('/developers', 'key', 'Разработчикам (API)'));
 
@@ -271,9 +282,55 @@ function syncNativeBadge() {
   const c = state.counters || {};
   window.dcmsNative.setBadge((c.mail || 0) + (c.notification || 0));
 }
-bus.on('user', () => { refreshAll(); syncNativeBadge(); events.restart(); });
+function drawBanners() {
+  document.querySelectorAll('.imp-banner, .global-banner').forEach(el => el.remove());
+  const topbar = $('.topbar');
+  if (!topbar) return;
+  if (state.user && state.user.impersonating) {
+    topbar.before(h('div.imp-banner',
+      h('span', `👁 Режим просмотра от имени: ${state.user.nick}`),
+      h('button.btn.sm', {
+        type: 'button',
+        onclick: async () => {
+          await api.post('/api/admin/impersonate/stop');
+          await refreshMe();
+          events.restart();
+          ui.ok('Вы вернулись в свой аккаунт');
+          router.go('/admin/users', true);
+        },
+      }, 'Вернуться в свой аккаунт'),
+    ));
+  }
+  const b = state.config && state.config.banner;
+  if (b && b.enabled && b.text && localStorage.getItem('dcms_banner_closed') !== String(b.id || '1')) {
+    const cls = 'global-banner ' + (b.kind || 'info');
+    const content = b.link ? h('a', { href: b.link }, b.text) : h('span', b.text);
+    const bar = h('div.' + cls.split(' ').join('.'),
+      content,
+      h('button.icon-btn', {
+        type: 'button', style: 'width:26px;height:26px', title: 'Закрыть',
+        onclick: () => { localStorage.setItem('dcms_banner_closed', String(b.id || '1')); bar.remove(); },
+      }, icon('x', 15)),
+    );
+    topbar.after(bar);
+  }
+  const m = state.config && state.config.maintenance;
+  if (m && m.enabled && (!state.user || state.user.level < 2) && !location.pathname.startsWith('/login')) {
+    const view = $('#view');
+    if (view) {
+      view.replaceChildren(h('div.card.pad.center.stack', { style: 'max-width:520px;margin:40px auto' },
+        h('div', { style: 'font-size:3rem' }, '🛠️'),
+        h('h1', 'Технические работы'),
+        h('p', m.message || 'На сайте проводятся технические работы. Скоро вернёмся!'),
+        m.until ? h('div.badge.warn', 'Ожидаемое завершение: ' + m.until) : null,
+        !state.user ? h('a.btn.sm', { href: '/login' }, 'Вход для администрации') : null,
+      ));
+    }
+  }
+}
+bus.on('user', () => { refreshAll(); syncNativeBadge(); events.restart(); drawBanners(); });
 bus.on('counters', () => { drawTop(); drawSide(); drawTabbar(); syncNativeBadge(); });
-bus.on('route', () => { markActive(); syncMsgViewport(); });
+bus.on('route', () => { markActive(); syncMsgViewport(); drawBanners(); });
 let _prevMsgH = 0;
 function syncMsgViewport() {
   if (!document.body.classList.contains('msg-page')) {
@@ -374,7 +431,7 @@ bus.on('sse:mfa_request', showMfaApproveModal);
 bus.on('sse:call_signal', sig => { import('./calls.js').then(m => m.handleCallSignal(sig)).catch(() => {}); });
 bus.on('user', () => { if (state.user) checkPendingMfa(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkPendingMfa(); });
-const notifyTitle = { stena_komm: 'ответил на стене', stena: 'написал на вашей стене', status_komm: 'прокомментировал статус', them_komm: 'ответил в теме', new_gift: 'прислал подарок', ok_frend: 'принял заявку в друзья', no_frend: 'хочет дружить', news_komm: 'ответил к новости', foto_komm: 'прокомментировал фото', obmen_komm: 'прокомментировал файл', notes_komm: 'прокомментировал дневник', guest: 'ответил в гостевой', files_komm: 'прокомментировал файл', shorts_komm: 'прокомментировал клип', shorts_like: 'оценил ваш клип', group_invite: 'приглашает вас в сообщество', group_req: 'подал заявку в ваше сообщество', group_req_ok: 'одобрил вашу заявку в сообщество', group_dm: 'ответили от имени сообщества', mention: 'упомянул вас на стене', chat_mention: 'упомянул вас в беседе', duel: 'вызвал вас на дуэль' };
+const notifyTitle = { stena_komm: 'ответил на стене', stena: 'написал на вашей стене', status_komm: 'прокомментировал статус', them_komm: 'ответил в теме', new_gift: 'прислал подарок', ok_frend: 'принял заявку в друзья', no_frend: 'хочет дружить', news_komm: 'ответил к новости', foto_komm: 'прокомментировал фото', obmen_komm: 'прокомментировал файл', notes_komm: 'прокомментировал дневник', guest: 'ответил в гостевой', files_komm: 'прокомментировал файл', shorts_komm: 'прокомментировал клип', shorts_like: 'оценил ваш клип', group_invite: 'приглашает вас в сообщество', group_req: 'подал заявку в ваше сообщество', group_req_ok: 'одобрил вашу заявку в сообщество', group_dm: 'ответили от имени сообщества', mention: 'упомянул вас на стене', chat_mention: 'упомянул вас в беседе', duel: 'вызвал вас на дуэль', broadcast: 'уведомление от администрации', support_reply: 'ответил в техподдержке', support_transfer: 'передал тикет в ваш отдел' };
 setInterval(() => { if (state.user && document.visibilityState === 'visible') refreshCounters(); }, 60000);
 
 // ── Проверка автообновлений клиентов (Android APK / Electron Desktop)
@@ -457,6 +514,31 @@ window.dcmsCheckUpdate = checkClientUpdate;
   // подключаем страницы модулей параллельно, но регистрируем маршруты в порядке манифеста
   const bust = Date.now();
   const mods = await Promise.all(pages.map(n => import(`./pages/${n}.js?v=${bust}`).then(() => null).catch(e => { console.warn('[pages/' + n + '] не загружен:', e.message); return n; })));
+  // Загружаем активные внешние JS-плагины без перекомпиляции
+  try {
+    const pr = await api.get('/api/plugins/client', null, { silent: true });
+    state.plugins = (pr && pr.plugins) || [];
+    for (const p of state.plugins) {
+      if (p.sse_events && p.sse_events.length) events.register(p.sse_events);
+      if (p.has_css && !document.querySelector(`link[data-plugin="${p.id}"]`)) {
+        document.head.append(h('link', { rel: 'stylesheet', href: `/plugins/${p.id}/style.css?v=${bust}`, 'data-plugin': p.id }));
+      }
+      if (p.admin_pages && p.admin_pages.length) {
+        p.admin_pages.forEach(ap => {
+          state.adminLinks.push({
+            group: 'Плагины',
+            title: ap.title || p.name,
+            href: ap.href,
+            access: 'adm_panel_show',
+            icon: ap.icon || 'grid',
+            desc: ap.desc || ('Страница плагина ' + p.name),
+          });
+        });
+      }
+    }
+    await Promise.all(state.plugins.filter(p => p.has_frontend).map(p =>
+      import(`/plugins/${p.id}/frontend.js?v=${bust}`).catch(e => console.warn('[plugin/' + p.id + '] ошибка frontend.js:', e.message))));
+  } catch {}
   await refreshAll();
   events.start();
   router.add('/:rest*', async () => ui.notFound(), {}); // последний — 404 (сработает, только если ничего не подошло)

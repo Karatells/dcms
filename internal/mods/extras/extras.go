@@ -20,11 +20,42 @@ type Card struct {
 	IDUser int64  `json:"id_user"`
 	Number string `json:"number"`
 }
+type MoneyTx struct {
+	store.Base
+	IDUser   int64  `json:"id_user"`
+	PeerID   int64  `json:"peer_id"`
+	Kind     string `json:"kind"`     // transfer_in | transfer_out | exchange | service
+	Amount   int64  `json:"amount"`   // >0 приход, <0 расход
+	Currency string `json:"currency"` // coins | balls
+	Title    string `json:"title"`
+	Note     string `json:"note"`
+	Created  int64  `json:"created"`
+}
 
 var (
-	liders *store.Table[Lider, *Lider]
-	cards  *store.Table[Card, *Card]
+	liders  *store.Table[Lider, *Lider]
+	cards   *store.Table[Card, *Card]
+	moneyTx *store.Table[MoneyTx, *MoneyTx]
 )
+
+func logTx(uid, peerID int64, kind string, amount int64, currency, title, note string) {
+	if moneyTx == nil || uid == 0 {
+		return
+	}
+	if currency == "" {
+		currency = "coins"
+	}
+	moneyTx.Insert(&MoneyTx{
+		IDUser:   uid,
+		PeerID:   peerID,
+		Kind:     kind,
+		Amount:   amount,
+		Currency: currency,
+		Title:    title,
+		Note:     note,
+		Created:  core.Now(),
+	})
+}
 
 func i(n int64) string { return store.I(n) }
 
@@ -47,6 +78,7 @@ func spend(a *core.App, uid, n int64) bool {
 func Register(a *core.App) {
 	liders = store.NewTable[Lider](a.DB, "liders").Index("user", func(l *Lider) string { return i(l.IDUser) })
 	cards = store.NewTable[Card](a.DB, "user_cards").Index("user", func(c *Card) string { return i(c.IDUser) }).Index("num", func(c *Card) string { return c.Number })
+	moneyTx = store.NewTable[MoneyTx](a.DB, "money_tx").Index("user", func(t *MoneyTx) string { return i(t.IDUser) })
 	registerBookmarks(a)
 	registerMoney(a)
 	registerGifts(a)
@@ -54,6 +86,7 @@ func Register(a *core.App) {
 	a.OnUserDelete(func(uid int64) {
 		liders.DeleteBy("user", i(uid))
 		cards.DeleteBy("user", i(uid))
+		moneyTx.DeleteBy("user", i(uid))
 		a.T.Bookmarks.DeleteWhere(func(b *model.Bookmarks) bool { return b.IDUser == uid || (b.Type == "people" && b.IDObject == uid) })
 	})
 }

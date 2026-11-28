@@ -1,0 +1,91 @@
+/* ───────── Онлайн-игра Тамагочи (/pet) */
+.pet-pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}
+.pet-pick-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 10px;border-radius:16px;border:2px solid var(--border);background:var(--surf-2);color:var(--text);cursor:pointer;text-align:center;transition:all .16s}
+.pet-pick-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.pet-pick-card.active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surf-2));box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 22%,transparent)}
+.pet-pick-card.vip{border-color:color-mix(in srgb,#fbbf24 55%,var(--border))}
+.pet-pick-card.locked{opacity:.72}
+.pet-vip-tag{position:absolute;top:6px;right:6px;padding:2px 7px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-size:.68rem;font-weight:800}
+.pet-pick-card .pet-svg-wrap{width:92px;height:84px}
+
+.pet-prof-card{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.pet-prof-ava{width:96px;height:90px;border-radius:16px;overflow:hidden;flex:none;display:flex;align-items:flex-end;justify-content:center;padding:4px;border:1px solid var(--border)}
+.pet-prof-ava.room-cozy{background:radial-gradient(circle at 50% 25%,#fef3c7 0%,#fde68a 50%,#f59e0b 130%)}
+.pet-prof-ava.room-meadow{background:linear-gradient(180deg,#7dd3fc 0%,#bae6fd 58%,#4ade80 58%,#16a34a 100%)}
+.pet-prof-ava.room-beach{background:linear-gradient(180deg,#38bdf8 0%,#7dd3fc 48%,#0ea5e9 66%,#facc15 100%)}
+.pet-prof-ava.room-space{background:radial-gradient(circle at 30% 20%,#4c1d95 0%,#1e1b4b 55%,#090d16 100%)}
+.pet-prof-ava.room-cyber{background:linear-gradient(180deg,#1e1b4b 0%,#4c1d95 55%,#ec4899 100%)}
+.pet-prof-ava.sleeping{filter:brightness(.65)}
+
+.pet-xp-bar{height:7px;border-radius:999px;background:var(--surf-2);overflow:hidden}
+.pet-xp-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#ec4899);border-radius:999px;transition:width .3s}
+
+.pet-stage{position:relative;height:270px;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:16px;user-select:none;border:1px solid var(--border)}
+.pet-stage.room-cozy{background:radial-gradient(circle at 50% 25%,#fef3c7 0%,#fde68a 45%,#f59e0b 125%)}
+.pet-stage.room-meadow{background:linear-gradient(180deg,#7dd3fc 0%,#bae6fd 58%,#4ade80 58%,#16a34a 100%)}
+.pet-stage.room-beach{background:linear-gradient(180deg,#38bdf8 0%,#7dd3fc 48%,#0284c7 48%,#0ea5e9 66%,#fde047 66%,#facc15 100%)}
+.pet-stage.room-space{background:radial-gradient(circle at 30% 20%,#4c1d95 0%,#1e1b4b 50%,#090d16 100%)}
+.pet-stage.room-cyber{background:linear-gradient(180deg,#1e1b4b 0%,#4c1d95 55%,#ec4899 100%)}
+.pet-stage.sleeping{filter:brightness(.62) saturate(.75)}
+
+.pet-stage-top{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;z-index:4}
+.pet-lvl-badge,.pet-room-badge{padding:4px 10px;border-radius:999px;background:rgba(15,18,28,.58);backdrop-filter:blur(6px);color:#fff;font-size:.76rem;font-weight:700}
+
+.pet-speech{position:relative;z-index:4;background:rgba(255,255,255,.92);color:#0f172a;padding:6px 14px;border-radius:14px;font-size:.83rem;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.14);margin-bottom:4px;max-width:90%;text-align:center}
+
+.pet-char{position:relative;z-index:4;width:168px;height:152px;cursor:pointer;transition:transform .15s}
+.pet-char.idle{animation:petFloat 2.8s ease-in-out infinite}
+.pet-char.sleeping{animation:petBreathe 3.6s ease-in-out infinite}
+.pet-char.bounce{animation:petBounce .42s ease}
+.pet-svg-wrap{width:100%;height:100%}
+.pet-svg{width:100%;height:100%;display:block;overflow:visible}
+.pet-eyes{transform-origin:100px 91px;animation:petBlink 4.6s infinite}
+.pet-aura{transform-origin:100px 105px;animation:petSpin 12s linear infinite}
+
+@keyframes petFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes petBreathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.03,.97)}}
+@keyframes petBounce{0%{transform:scale(1)}35%{transform:scale(1.12,.9) translateY(-14px)}70%{transform:scale(.95,1.05)}100%{transform:scale(1)}}
+@keyframes petBlink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
+@keyframes petSpin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+.pet-zzz{position:absolute;right:26%;top:36%;display:flex;gap:4px;color:#fff;font-weight:800;font-size:1.2rem;text-shadow:0 2px 6px rgba(0,0,0,.6);z-index:5;pointer-events:none}
+.pet-zzz span{animation:petZzz 2.2s ease-in-out infinite}
+.pet-zzz span:nth-child(2){animation-delay:.4s;font-size:1rem}
+.pet-zzz span:nth-child(3){animation-delay:.8s;font-size:.82rem}
+@keyframes petZzz{0%{opacity:0;transform:translateY(8px)}40%{opacity:1}100%{opacity:0;transform:translateY(-26px) translateX(10px)}}
+
+.pet-fx-layer{position:absolute;inset:0;pointer-events:none;z-index:8;overflow:hidden}
+.pet-fx{position:absolute;font-size:1.5rem;animation:petFxRise 1s ease-out forwards}
+@keyframes petFxRise{0%{opacity:1;transform:translate(-50%,0) scale(.7)}100%{opacity:0;transform:translate(-50%,-64px) scale(1.25)}}
+
+.pet-stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.pet-stat{display:flex;flex-direction:column;gap:4px}
+.pet-stat-top{display:flex;justify-content:space-between;font-size:.8rem}
+.pet-stat.low .pet-stat-top b{color:#ef4444}
+.pet-bar{height:8px;border-radius:999px;background:var(--surf-2);overflow:hidden}
+.pet-bar i{display:block;height:100%;border-radius:999px;transition:width .35s}
+
+.pet-actions-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pet-act-btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border-radius:14px;border:1px solid var(--border);background:var(--surf);color:var(--text);cursor:pointer;transition:transform .12s,border-color .15s}
+.pet-act-btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+.pet-act-btn:active{transform:scale(.96)}
+.pet-act-btn.alert{border-color:#ef4444;background:color-mix(in srgb,#ef4444 10%,var(--surf))}
+.pet-act-btn .ic{font-size:1.45rem;line-height:1.2}
+.pet-act-btn b{font-size:.86rem}
+.pet-act-btn small{font-size:.72rem;color:var(--muted)}
+
+.pet-inv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.pet-inv-item{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px;border-radius:12px;border:1px solid var(--border);background:var(--surf-2);color:var(--text);cursor:pointer}
+.pet-inv-item:hover{border-color:var(--accent)}
+.pet-inv-item .em{font-size:1.6rem}
+
+.pet-shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.pet-shop-card{display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surf-2)}
+.pet-shop-card .em{font-size:1.65rem}
+
+/* Мини-игра «Поймай вкусняшку!» */
+.pet-game-layer{position:absolute;inset:0;background:rgba(10,14,24,.72);backdrop-filter:blur(2px);z-index:20;overflow:hidden}
+.pet-game-hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;z-index:22}
+.pet-drop{position:absolute;top:-40px;transform:translateX(-50%);font-size:2rem;background:none;border:0;cursor:pointer;padding:8px;animation:petFall linear forwards;z-index:21}
+@keyframes petFall{from{top:-36px}to{top:290px}}
+.pet-pop{position:absolute;transform:translateX(-50%);font-weight:800;font-size:1.1rem;pointer-events:none;animation:petFxRise .6s ease-out forwards;z-index:23}
