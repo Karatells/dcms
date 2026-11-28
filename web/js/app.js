@@ -179,18 +179,21 @@ async function drawSide() {
   firstMenu.forEach(m => mediaNav.append(h('a', { href: m.url }, icon(menuIcon(m.icon), 18), m.name, m.count ? h('span.cnt', m.count) : null)));
   mediaNav.append(mk('/music', 'music', 'Музыка'));
   mediaNav.append(mk('/radio', 'rss', 'Онлайн-Радио'));
+  (state.plugins || []).forEach(p => (p.menu || []).filter(m => !m.section || m.section === 'media').forEach(m => mediaNav.append(mk(m.href, m.icon || 'grid', m.title))));
   restMenu.slice(0, 3).forEach(m => mediaNav.append(h('a', { href: m.url }, icon(menuIcon(m.icon), 18), m.name, m.count ? h('span.cnt', m.count) : null)));
   parts.push(mediaNav);
 
   // 3. Активность, игры и бонусы
-  parts.push(h('nav.nav', h('div.nav-title', 'Игры и бонусы'),
+  const gamesNav = h('nav.nav', h('div.nav-title', 'Игры и бонусы'),
     u ? mk('/quests', 'award', 'Задания и бонусы') : null,
     mk('/arena', 'zap', 'Онлайн-Арена'),
     mk('/pixel', 'grid', 'Пиксель-Баттл'),
     mk('/pet', 'heart', 'Тамагочи'),
     mk('/games', 'dice', 'Мини-игры'),
     mk('/shop', 'shopping-bag', 'Магазин рамок'),
-    u ? mk('/vip', 'crown', 'VIP-подписка') : null));
+    u ? mk('/vip', 'crown', 'VIP-подписка') : null);
+  (state.plugins || []).forEach(p => (p.menu || []).filter(m => m.section === 'games').forEach(m => gamesNav.append(mk(m.href, m.icon || 'grid', m.title))));
+  parts.push(gamesNav);
 
   // 4. Администрирование (видимо сразу для модераторов/админов)
   if (u && can('adm_panel_show')) {
@@ -210,6 +213,7 @@ async function drawSide() {
       mk('/user/settings', 'settings', 'Настройки'));
   }
   restMenu.slice(3).forEach(m => moreNav.append(h('a', { href: m.url }, icon(menuIcon(m.icon), 18), m.name, m.count ? h('span.cnt', m.count) : null)));
+  (state.plugins || []).forEach(p => (p.menu || []).filter(m => m.section === 'more').forEach(m => moreNav.append(mk(m.href, m.icon || 'grid', m.title))));
   if (!isNativeClient()) moreNav.append(mk('/apps', 'smartphone', 'Приложения'));
   moreNav.append(mk('/developers', 'key', 'Разработчикам (API)'));
 
@@ -461,6 +465,31 @@ window.dcmsCheckUpdate = checkClientUpdate;
   // подключаем страницы модулей параллельно, но регистрируем маршруты в порядке манифеста
   const bust = Date.now();
   const mods = await Promise.all(pages.map(n => import(`./pages/${n}.js?v=${bust}`).then(() => null).catch(e => { console.warn('[pages/' + n + '] не загружен:', e.message); return n; })));
+  // Загружаем активные внешние JS-плагины без перекомпиляции
+  try {
+    const pr = await api.get('/api/plugins/client', null, { silent: true });
+    state.plugins = (pr && pr.plugins) || [];
+    for (const p of state.plugins) {
+      if (p.sse_events && p.sse_events.length) events.register(p.sse_events);
+      if (p.has_css && !document.querySelector(`link[data-plugin="${p.id}"]`)) {
+        document.head.append(h('link', { rel: 'stylesheet', href: `/plugins/${p.id}/style.css?v=${bust}`, 'data-plugin': p.id }));
+      }
+      if (p.admin_pages && p.admin_pages.length) {
+        p.admin_pages.forEach(ap => {
+          state.adminLinks.push({
+            group: 'Плагины',
+            title: ap.title || p.name,
+            href: ap.href,
+            access: 'adm_panel_show',
+            icon: ap.icon || 'grid',
+            desc: ap.desc || ('Страница плагина ' + p.name),
+          });
+        });
+      }
+    }
+    await Promise.all(state.plugins.filter(p => p.has_frontend).map(p =>
+      import(`/plugins/${p.id}/frontend.js?v=${bust}`).catch(e => console.warn('[plugin/' + p.id + '] ошибка frontend.js:', e.message))));
+  } catch {}
   await refreshAll();
   events.start();
   router.add('/:rest*', async () => ui.notFound(), {}); // последний — 404 (сработает, только если ничего не подошло)

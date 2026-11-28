@@ -37,6 +37,7 @@ const BUILTIN = [
   { group: 'Система', title: 'BBCode и форматирование', href: '/admin/settings/bbcode', access: 'adm_set_sys', icon: 'edit', desc: 'Включение и отключение всех тегов BBCode' },
   { group: 'Система', title: 'Главное меню', href: '/admin/menu', access: 'adm_menu', icon: 'menu', desc: 'Разделы и ссылки на главной' },
   { group: 'Система', title: 'Меню настроек', href: '/admin/settings-menu', access: 'user_settings', icon: 'menu', desc: 'Пункты в настройках пользователя' },
+  { group: 'Система', title: 'Плагины (JS-расширения)', href: '/admin/plugins', access: 'adm_set_sys', icon: 'grid', desc: 'Внешние модули без перекомпиляции: установка .zip, настройки, логи' },
   { group: 'Система', title: 'Резервная копия', href: '/admin/backup', access: 'adm_mysql', icon: 'database', desc: 'Скачать SQL-дамп базы данных' },
 ];
 state.adminLinks.push(...BUILTIN);
@@ -47,7 +48,7 @@ router.add('/admin', async ctx => {
   const links = state.adminLinks.filter(l => !l.access || can(l.access));
   const groups = new Map();
   for (const l of links) { if (!groups.has(l.group)) groups.set(l.group, []); groups.get(l.group).push(l); }
-  const order = ['Пользователи и доступ', 'Модерация', 'API и разработчики', 'Аналитика', 'Система'];
+  const order = ['Пользователи и доступ', 'Модерация', 'API и разработчики', 'Плагины', 'Аналитика', 'Система'];
   const names = [...order.filter(g => groups.has(g)), ...[...groups.keys()].filter(g => !order.includes(g))];
 
   const kpi = ov ? h('div.stat-grid',
@@ -448,3 +449,142 @@ router.add('/admin/backup', async ctx => {
   return [crumbs({ title: 'Резервная копия' }), ui.pageHead('Резервная копия'), h('div.card.pad.stack', h('p', 'Архив содержит полный SQL-дамп базы данных MySQL / MariaDB (загруженные файлы в него не входят).'),
     h('a.btn.primary', { href: '/api/admin/backup', download: '' }, icon('download', 16), h('span', 'Скачать SQL-дамп (.zip)')))];
 }, { auth: true, access: 'adm_mysql' });
+
+// ───────── внешние JS-плагины (без перекомпиляции)
+router.add('/admin/plugins', async ctx => {
+  ctx.title('Плагины и расширения');
+  const d = await api.get('/api/admin/plugins');
+  const items = d.items || [];
+
+  const fileIn = h('input.input', { type: 'file', accept: '.zip', style: 'max-width:300px' });
+  const uploadBtn = ui.btn('Установить .zip', {
+    ic: 'upload', kind: 'primary',
+    onclick: async () => {
+      if (!fileIn.files || !fileIn.files[0]) { ui.toast('Выберите .zip архив с плагином', 'error'); return; }
+      const fd = new FormData();
+      fd.append('file', fileIn.files[0]);
+      const r = await api.upload('/api/admin/plugins/upload', fd);
+      ui.ok('Плагин «' + r.id + '» установлен! Включите его ниже.');
+      router.render();
+    },
+  });
+
+  const demoBtn = ui.btn('Установить демо-плагин', {
+    ic: 'zap',
+    onclick: async () => {
+      await api.post('/api/admin/plugins/install-demo');
+      ui.ok('Демо-плагин hello-board установлен и запущен! Обновите страницу (F5), чтобы загрузить его JS/меню.');
+      router.render();
+    },
+  });
+
+  function openSettingsModal(p) {
+    const specs = (p.manifest && p.manifest.settings) || [];
+    const cfg = Object.assign({}, p.config || {});
+    const fields = specs.map(s => {
+      const curVal = cfg[s.key] !== undefined ? cfg[s.key] : s.default;
+      let ctrl;
+      if (s.type === 'bool') {
+        const cb = h('input', { type: 'checkbox', checked: !!curVal, onchange: () => { cfg[s.key] = cb.checked; } });
+        return h('label.check', cb, h('span', h('b', s.label || s.key), s.help ? h('div.hint', s.help) : null));
+      } else if (s.type === 'textarea') {
+        ctrl = h('textarea.input', { value: S(curVal), oninput: e => { cfg[s.key] = e.target.value; } });
+      } else if (s.type === 'select' && Array.isArray(s.options)) {
+        ctrl = h('select.input', { onchange: e => { cfg[s.key] = e.target.value; } },
+          s.options.map(opt => h('option', { value: opt, selected: S(curVal) === S(opt) }, opt)));
+      } else if (s.type === 'number') {
+        ctrl = h('input.input', { type: 'number', value: S(curVal ?? 0), oninput: e => { cfg[s.key] = Number(e.target.value); } });
+      } else {
+        ctrl = h('input.input', { type: 'text', value: S(curVal), oninput: e => { cfg[s.key] = e.target.value; } });
+      }
+      return h('div.field', h('label', s.label || s.key), ctrl, s.help ? h('div.hint', s.help) : null);
+    });
+    const mo = ui.modal('Настройки: ' + ((p.manifest && p.manifest.name) || p.id),
+      h('div.stack',
+        ...fields,
+        h('div.row',
+          ui.btn('Сохранить настройки', {
+            ic: 'check', kind: 'primary',
+            onclick: async () => {
+              await api.put('/api/admin/plugins/' + encodeURIComponent(p.id) + '/config', cfg);
+              ui.ok('Настройки плагина сохранены');
+              mo.close();
+              router.render();
+            },
+          }),
+        ),
+      ));
+  }
+
+  function openLogsModal(p) {
+    const lines = p.logs || [];
+    ui.modal('Логи плагина: ' + p.id,
+      h('div.stack',
+        p.error ? h('div.bb-box.bb-box-danger', 'Последняя ошибка: ', p.error) : null,
+        lines.length
+          ? h('pre.bb-code', { style: 'max-height:55vh;margin:0' }, lines.join('\n'))
+          : h('div.muted.small', 'Логи пусты'),
+      ));
+  }
+
+  const cards = items.length ? items.map(p => {
+    const mf = p.manifest || {};
+    const perms = mf.permissions || [];
+    const adminPages = mf.admin_pages || [];
+    const hasSettings = (mf.settings || []).length > 0;
+    return h('div.card.pad.stack',
+      h('div.row',
+        h('div.grow',
+          h('div.row',
+            h('b', { style: 'font-size:1.05rem' }, mf.name || p.id),
+            h('span.badge', 'v' + (mf.version || '1.0.0')),
+            h('span.badge' + (p.enabled && p.running ? '.ok' : p.error ? '.danger' : ''), p.enabled && p.running ? 'Активен' : p.error ? 'Ошибка' : 'Отключён'),
+          ),
+          h('div.small.muted', mf.description || 'Без описания', mf.author ? ' · Автор: ' + mf.author : '', ' · ID: ' + p.id),
+        ),
+      ),
+      p.error ? h('div.bb-box.bb-box-danger.small', p.error) : null,
+      perms.length ? h('div.row', h('span.small.muted', 'Права:'), ...perms.map(pm => h('span.badge.primary', pm))) : null,
+      h('div.row',
+        ui.btn(p.enabled ? 'Выключить' : 'Включить', {
+          small: true, kind: p.enabled ? '' : 'primary',
+          onclick: async () => {
+            const r = await api.post('/api/admin/plugins/' + encodeURIComponent(p.id) + '/toggle');
+            ui.ok(r.enabled ? 'Плагин включён (обновите страницу F5 для подгрузки его JS/меню)' : 'Плагин выключен');
+            router.render();
+          },
+        }),
+        p.enabled ? ui.btn('Перезагрузить', {
+          small: true,
+          onclick: async () => {
+            await api.post('/api/admin/plugins/' + encodeURIComponent(p.id) + '/reload');
+            ui.ok('Код плагина перезагружен с диска');
+            router.render();
+          },
+        }) : null,
+        hasSettings ? ui.btn('Настройки', { small: true, ic: 'settings', onclick: () => openSettingsModal(p) }) : null,
+        ui.btn('Логи', { small: true, onclick: () => openLogsModal(p) }),
+        ...(p.enabled ? adminPages.map(ap => ui.btn(ap.title || 'Страница админки', { small: true, kind: 'primary', href: ap.href })) : []),
+        ui.btn('Удалить', {
+          small: true, kind: 'danger', ic: 'trash',
+          onclick: async () => {
+            if (!(await ui.confirm(`Удалить плагин «${mf.name || p.id}» и все его данные?`, { danger: true }))) return;
+            await api.del('/api/admin/plugins/' + encodeURIComponent(p.id));
+            ui.ok('Плагин удалён');
+            router.render();
+          },
+        }),
+      ),
+    );
+  }) : [ui.card(ui.empty('Плагинов пока нет. Загрузите .zip архив или установите встроенный демо-плагин!', 'grid'))];
+
+  return [
+    crumbs({ title: 'Плагины' }),
+    ui.pageHead('Плагины (внешние JS-модули)', demoBtn),
+    h('div.card.pad.stack',
+      h('div.small.muted', 'Устанавливайте сторонние модули без перекомпиляции и перезапуска сервера. Папка на сервере: ', h('code.bb-mono', d.dir || '')),
+      h('div.row', fileIn, uploadBtn),
+    ),
+    ...cards,
+  ];
+}, { auth: true, access: 'adm_set_sys' });

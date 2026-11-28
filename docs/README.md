@@ -32,6 +32,10 @@
    - Android-приложение (Kotlin, WebView, аппаратный 2FA `AndroidKeyStore`, Clip Studio, автообновление).
    - Desktop-приложение (Electron для Linux x64/arm64 и Windows x64).
    - Сборка клиентов (`deploy/build-clients.sh`) и развёртывание сервера (`deploy/dcms.sh`, nginx, Let's Encrypt, `dcms-update`).
+8. **[08. Система внешних JS-плагинов (без перекомпиляции)](./08-plugin-system.md)**
+   - Структура плагина (`plugin.json`, `backend.js`, `frontend.js`, `style.css`), установка `.zip` из `/admin/plugins`.
+   - Песочница Goja и API `dcms` (`route`, `store`, `config`, `users`, `sse`, `notify`, `cron`).
+   - Декларативные настройки и добавление собственных страниц плагина в админку.
 
 ---
 

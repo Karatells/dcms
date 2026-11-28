@@ -177,6 +177,7 @@
 | `pixel` | `pixel_stats` | `PixelStat` | Таблица лидеров художников Пиксель-Баттла (сам холст хранится в бинарном файле). |
 | `oauth` | `oauth_apps`, `oauth_codes`, `oauth_tokens` | `OAuthApp`, `OAuthCode`, `OAuthToken` | OAuth 2.0 приложения сторонних разработчиков, коды авторизации и Bearer-токены. |
 | `easter` | `easter_found` | `EasterFound` | Найденные пользователями скрытые пасхалки (защита от повторного получения баллов). |
+| `plugins` | `plugins`, `plugin_data` | `PluginRec`, `PluginData` | Установленные внешние JS-плагины (статус, JSON-настройки) и их изолированное KV/коллекционное хранилище. |
 
 ---
 
