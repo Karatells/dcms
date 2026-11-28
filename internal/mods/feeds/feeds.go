@@ -316,6 +316,11 @@ func notifLink(a *core.App, me int64, n model.Notification) (string, map[string]
 			}
 			return d.Link, m
 		}
+	case "support_reply":
+		if d, ok := a.Describe("support", n.IDObject); ok {
+			return d.Link, map[string]any{"title": d.Title, "text": "Сотрудник техподдержки ответил на ваше обращение"}
+		}
+		return "/support", map[string]any{"title": "Техподдержка"}
 	}
 	return "", nil
 }

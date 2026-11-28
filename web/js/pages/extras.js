@@ -358,6 +358,24 @@ router.add('/user/money', async ctx => {
       ),
     );
 
+    const promoIn = h('input.input', { placeholder: 'Введите промокод (например: VIP2026)', maxlength: 32, style: 'flex:1;min-width:180px;text-transform:uppercase' });
+    const promoCard = h('div.card',
+      h('div.card-title', icon('gift', 17), 'Активировать промокод'),
+      h('div.card-body',
+        h('div.row', promoIn, ui.btn('Активировать', {
+          ic: 'check', kind: 'primary',
+          onclick: async () => {
+            const code = promoIn.value.trim();
+            if (!code) { ui.toast('Введите промокод', 'error'); return; }
+            const r = await api.post('/api/promos/redeem', { code });
+            ui.ok('Промокод активирован: ' + (r.reward || 'награда начислена!'));
+            promoIn.value = '';
+            reload('card');
+          },
+        })),
+      ),
+    );
+
     out.push(
       h('div.bk-hero',
         h('div',
@@ -367,6 +385,7 @@ router.add('/user/money', async ctx => {
         transferCard,
       ),
       exchangeCard,
+      promoCard,
     );
   }
 

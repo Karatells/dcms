@@ -31,6 +31,9 @@ var Defaults = map[string]string{
 	"theme_default": "auto", "accent_default": "#6366f1",
 	"mail_backup": "", "smtp_from": "",
 	"new_user_balls": "0", "new_user_money": "0",
+	"maintenance_mode": "0", "maintenance_msg": "На сайте проводятся технические работы. Скоро вернёмся!", "maintenance_until": "",
+	"banner_enabled": "0", "banner_text": "", "banner_link": "", "banner_kind": "info", "banner_id": "1",
+	"antispam_words": "",
 }
 
 // Config — настройки системы (KV в БД + значения по умолчанию).
@@ -103,6 +106,18 @@ func (c *Config) Public() map[string]any {
 		"site_name": c.Str("site_name"), "reg_select": c.Str("reg_select"), "guest_select": c.Str("guest_select"),
 		"p_str": c.Int("p_str"), "theme_default": c.Str("theme_default"), "accent_default": c.Str("accent_default"),
 		"write_guest": c.Bool("write_guest"), "time_chat": c.Int("time_chat"),
+		"maintenance": map[string]any{
+			"enabled": c.Bool("maintenance_mode"),
+			"message": c.Str("maintenance_msg"),
+			"until":   c.Str("maintenance_until"),
+		},
+		"banner": map[string]any{
+			"enabled": c.Bool("banner_enabled"),
+			"text":    c.Str("banner_text"),
+			"link":    c.Str("banner_link"),
+			"kind":    c.Str("banner_kind"),
+			"id":      c.Str("banner_id"),
+		},
 		"bb": map[string]bool{
 			"i": c.Bool("bb_i"), "b": c.Bool("bb_b"), "u": c.Bool("bb_u"), "s": c.Bool("bb_s"),
 			"big": c.Bool("bb_big"), "small": c.Bool("bb_small"),

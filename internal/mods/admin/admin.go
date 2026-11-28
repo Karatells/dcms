@@ -23,6 +23,8 @@ func Register(a *core.App) {
 	registerMenu(a)
 	registerStats(a)
 	registerBroadcast(a)
+	registerPromos(a)
+	registerAdminTools(a)
 }
 
 func rlen(s string) int { return len([]rune(s)) }

@@ -49,8 +49,8 @@ func (a *App) seed() {
 			a.T.GroupAccess.Insert(&model.UserGroupAccess{IDGroup: gid, IDAccess: acc})
 		}
 		for _, x := range seedGroupAccess {
-			if x.Group == 13 || x.Group == 14 || x.Access == "shorts_edit" || x.Access == "shorts_delete" || x.Access == "shorts_block" ||
-				x.Access == "groups_edit" || x.Access == "groups_delete" || x.Access == "groups_block" {
+			if x.Group == 13 || x.Group == 14 || x.Group == 16 || x.Access == "shorts_edit" || x.Access == "shorts_delete" || x.Access == "shorts_block" ||
+				x.Access == "groups_edit" || x.Access == "groups_delete" || x.Access == "groups_block" || x.Access == "support_tickets" {
 				ensureAccess(x.Group, x.Access)
 			}
 		}

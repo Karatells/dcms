@@ -52,6 +52,7 @@ func RandToken(n int) string {
 const (
 	cookieName         = "dcms_sid"
 	accountsCookieName = "dcms_accs"
+	impCookieName      = "dcms_imp"
 	maxSavedAccounts   = 8
 )
 
@@ -320,6 +321,69 @@ func (a *App) RemoveAccount(c *Ctx, targetUID int64) int64 {
 	return 0
 }
 
+// IsImpersonating возвращает true, если Создатель сейчас просматривает сайт от имени другого пользователя.
+func (a *App) IsImpersonating(c *Ctx) bool {
+	ck, err := c.R.Cookie(impCookieName)
+	if err != nil || ck.Value == "" {
+		return false
+	}
+	_, ok := a.T.Sessions.OneBy("token", ck.Value)
+	return ok
+}
+
+// StartImpersonate временно переключает Создателя на аккаунт targetUID, сохраняя его реальную сессию в dcms_imp.
+func (a *App) StartImpersonate(c *Ctx, targetUID int64) error {
+	if c.user == nil || c.Sess == nil || c.user.Level < 10 {
+		return ErrForbidden("Режим просмотра доступен только Создателю")
+	}
+	if targetUID == c.user.ID {
+		return ErrBad("Вы уже находитесь в своём аккаунте")
+	}
+	if _, ok := a.T.Users.Get(targetUID); !ok {
+		return ErrNotFound("Пользователь не найден")
+	}
+	now := Now()
+	tok := RandToken(32)
+	a.T.Sessions.Insert(&model.Session{Token: tok, UserID: targetUID, Created: now, Last: now, IP: c.IP(), UA: "impersonate"})
+	secure := isSecureReq(a, c)
+	if !a.IsImpersonating(c) {
+		http.SetCookie(c.W, &http.Cookie{
+			Name: impCookieName, Value: c.Sess.Token, Path: "/",
+			HttpOnly: true, SameSite: http.SameSiteLaxMode,
+			Expires: time.Now().Add(4 * time.Hour), Secure: secure,
+		})
+	}
+	http.SetCookie(c.W, &http.Cookie{
+		Name: cookieName, Value: tok, Path: "/",
+		HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		Expires: time.Now().Add(4 * time.Hour), Secure: secure,
+	})
+	return nil
+}
+
+// StopImpersonate возвращает Создателя в его собственный аккаунт и удаляет временную сессию.
+func (a *App) StopImpersonate(c *Ctx) error {
+	ck, err := c.R.Cookie(impCookieName)
+	if err != nil || ck.Value == "" {
+		return ErrBad("Режим просмотра не активен")
+	}
+	origSess, ok := a.T.Sessions.OneBy("token", ck.Value)
+	if !ok {
+		return ErrBad("Исходная сессия не найдена")
+	}
+	if c.Sess != nil && c.Sess.ID != origSess.ID && c.Sess.UA == "impersonate" {
+		a.T.Sessions.Delete(c.Sess.ID)
+	}
+	secure := isSecureReq(a, c)
+	http.SetCookie(c.W, &http.Cookie{
+		Name: cookieName, Value: origSess.Token, Path: "/",
+		HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		Expires: time.Now().Add(180 * 24 * time.Hour), Secure: secure,
+	})
+	http.SetCookie(c.W, &http.Cookie{Name: impCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure})
+	return nil
+}
+
 // LogoutAll закрывает все сессии пользователя (кроме keep, если >0).
 func (a *App) LogoutAll(uid, keep int64) {
 	for _, s := range a.T.Sessions.By("user", i64(uid)) {
@@ -346,6 +410,22 @@ func (a *App) banGate(c *Ctx) error {
 	if n := ipToInt(c.IP()); n != 0 && p0 != "/api/me" && p0 != "/api/config" && p0 != "/api/ban/status" && strings.HasPrefix(p0, "/api/") {
 		if a.T.BanIP.Count(func(b *model.BanIp) bool { return n >= b.Min && n <= b.Max }) > 0 {
 			return Err(403, "Ваш IP-адрес заблокирован")
+		}
+	}
+	if a.Cfg.Bool("maintenance_mode") && strings.HasPrefix(p0, "/api/") && (c.user == nil || c.user.Level < 2) {
+		allowed := false
+		for _, ok := range []string{"/api/me", "/api/config", "/api/login", "/api/logout", "/api/accounts", "/api/admin/impersonate/stop"} {
+			if strings.HasPrefix(p0, ok) {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			msg := a.Cfg.Str("maintenance_msg")
+			if msg == "" {
+				msg = "На сайте проводятся технические работы"
+			}
+			return Err(503, msg)
 		}
 	}
 	if c.user == nil && a.Cfg.Str("guest_select") == "1" && strings.HasPrefix(p0, "/api/") {

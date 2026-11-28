@@ -70,6 +70,7 @@ var seedAccesses = [][2]string{
 	{"groups_edit", "Сообщества - редактирование и модерация"},
 	{"groups_delete", "Сообщества - удаление"},
 	{"groups_block", "Сообщества - скрытие и блокировка"},
+	{"support_tickets", "Техподдержка - работа с тикетами пользователей"},
 }
 
 var seedGroups = []struct {
@@ -91,6 +92,7 @@ var seedGroups = []struct {
 	{12, "Модератор гостевой", 1},
 	{13, "Модератор клипов", 1},
 	{14, "Модератор сообществ", 1},
+	{16, "Сотрудник техподдержки", 1},
 }
 
 var seedGroupAccess = []struct {
@@ -98,6 +100,11 @@ var seedGroupAccess = []struct {
 	Access string
 }{
 	{2, "adm_info"},
+	{16, "adm_panel_show"},
+	{16, "support_tickets"},
+	{16, "adm_show_adm"},
+	{7, "support_tickets"},
+	{8, "support_tickets"},
 	{2, "adm_panel_show"},
 	{2, "adm_ref"},
 	{2, "adm_set_chat"},
