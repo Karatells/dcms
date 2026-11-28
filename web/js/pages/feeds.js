@@ -83,6 +83,7 @@ const NOTIF_TEXT = {
   group_req: a => `подал${verb(a, '', 'а')} заявку на вступление в ваше сообщество`,
   group_req_ok: a => `одобрил${verb(a, '', 'а')} вашу заявку на вступление в сообщество`,
   group_dm: () => `ответили вам от имени сообщества`,
+  broadcast: a => `отправил${verb(a, '', 'а')} уведомление администрации`,
 };
 router.add('/user/notification', async ctx => {
   ctx.title('Уведомления');
@@ -110,11 +111,23 @@ router.add('/user/notification', async ctx => {
           reload();
         },
       })) : null;
+    let bodyEl = null;
+    if (n.type === 'broadcast' && n.desc?.extra?.html) {
+      const htmlBox = h('div.text');
+      htmlBox.innerHTML = n.desc.extra.html;
+      bodyEl = h('div.card.pad', { style: 'margin-top:8px;background:var(--bg-sunken);border-left:3px solid var(--accent)' },
+        n.desc.title ? h('div', { style: 'font-weight:700;margin-bottom:4px' }, n.desc.title) : null,
+        htmlBox,
+        n.link ? h('div', { style: 'margin-top:8px' }, ui.btn('Перейти →', { small: true, kind: 'primary', href: n.link })) : null,
+      );
+    } else if (n.link) {
+      bodyEl = h('a.feed-desc', { href: n.link },
+        n.desc?.image ? h('img', { src: n.desc.image, alt: '', loading: 'lazy' }) : null,
+        h('div', h('div.title', n.desc?.title || 'Перейти'), n.desc?.text ? h('div.small.muted', n.desc.text) : null));
+    }
     return h('article.feed-item' + (n.read ? '' : '.unread'), ui.avatar(n.author, 42), h('div.main',
       h('div.feed-head', ui.userLink(n.author), ' ', h('span.muted', (NOTIF_TEXT[n.type] || (() => 'новое уведомление'))(n.author)), h('span.grow'), ui.time(n.time)),
-      n.link ? h('a.feed-desc', { href: n.link },
-        n.desc?.image ? h('img', { src: n.desc.image, alt: '', loading: 'lazy' }) : null,
-        h('div', h('div.title', n.desc?.title || 'Перейти'), n.desc?.text ? h('div.small.muted', n.desc.text) : null)) : null,
+      bodyEl,
       invActs),
       ui.btn('', { ic: 'x', small: true, title: 'Удалить', onclick: async () => { await api.del('/api/notification/' + n.id); reload(); } }));
   });

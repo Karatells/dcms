@@ -15,6 +15,7 @@ bus.on('route', () => {
 // ───────── пункты панели управления
 const BUILTIN = [
   { group: 'Пользователи и доступ', title: 'Управление аккаунтами', href: '/admin/users', access: 'adm_panel_show', icon: 'users', desc: 'Живой поиск по никам, верификация, редактирование, 2FA и баны' },
+  { group: 'Пользователи и доступ', title: 'Рассылка уведомлений', href: '/admin/broadcast', access: 'adm_panel_show', icon: 'bell', desc: 'Массовые уведомления всем или по группам с BB-кодами и редактированием' },
   { group: 'Пользователи и доступ', title: 'Администрация', href: '/admin/staff', access: 'adm_show_adm', icon: 'shield', desc: 'Список сотрудников и модераторов' },
   { group: 'Пользователи и доступ', title: 'Группы и привилегии', href: '/admin/groups', access: 'adm_accesses', icon: 'key', desc: 'Права каждой группы пользователей' },
   { group: 'Пользователи и доступ', title: 'Настройки пользователей', href: '/admin/settings/user', access: 'adm_set_user', icon: 'settings', desc: 'Регистрация, гости, статусы' },
@@ -594,3 +595,226 @@ router.add('/admin/plugins', async ctx => {
     ...cards,
   ];
 }, { auth: true, access: 'adm_set_sys' });
+
+// ───────── рассылка уведомлений пользователям (с BB-кодами, таргетингом и редактированием)
+router.add('/admin/broadcast', async ctx => {
+  ctx.title('Рассылка уведомлений');
+  const d = await api.get('/api/admin/broadcast');
+  const groups = d.groups || [];
+  const counts = d.counts || { all: 0, vip: 0, online: 0 };
+  const items = d.items || [];
+
+  let target = 'all';
+  const selectedGroups = new Set();
+
+  const titleIn = h('input.input', { placeholder: 'Например: Важное обновление сайта!', maxlength: 120 });
+  const linkIn = h('input.input', { placeholder: '/news или https://… (необязательно)', maxlength: 200 });
+  const editor = ui.bbEditor({ rows: 6, maxlength: 4000, placeholder: 'Текст уведомления — доступны все BB-коды, цвета, спойлеры, цитаты и смайлы…' });
+  const estBadge = h('span.badge.primary', '');
+  const groupsWrap = h('div.stack-s', { style: 'display:none' });
+  const previewWrap = h('div.card.pad', { style: 'display:none;background:var(--bg-sunken);border-left:3px solid var(--accent)' });
+
+  function calcEst() {
+    if (target === 'all') return counts.all || 0;
+    if (target === 'vip') return counts.vip || 0;
+    if (target === 'online') return counts.online || 0;
+    let sum = 0;
+    groups.forEach(g => { if (selectedGroups.has(g.id)) sum += (g.count || 0); });
+    return sum;
+  }
+
+  function updateEst() {
+    const n = calcEst();
+    estBadge.textContent = `Получателей: ${fmt.num(n)}`;
+  }
+
+  const targetDefs = [
+    ['all', `🌍 Всем (${fmt.num(counts.all)})`],
+    ['groups', '👥 Выбрать группы'],
+    ['vip', `👑 Только VIP (${fmt.num(counts.vip)})`],
+    ['online', `🟢 Онлайн сейчас (${fmt.num(counts.online)})`],
+  ];
+  const targetChips = h('div.chips');
+  function drawTargets() {
+    targetChips.replaceChildren(...targetDefs.map(([id, label]) =>
+      h('button.chip' + (target === id ? '.active' : ''), {
+        type: 'button',
+        onclick: () => {
+          target = id;
+          groupsWrap.style.display = target === 'groups' ? '' : 'none';
+          drawTargets();
+          updateEst();
+        },
+      }, label),
+    ));
+  }
+
+  const groupCbs = new Map();
+  const groupBoxes = h('div.checks', ...groups.map(g => {
+    const cb = h('input', {
+      type: 'checkbox',
+      onchange: () => {
+        if (cb.checked) selectedGroups.add(g.id);
+        else selectedGroups.delete(g.id);
+        updateEst();
+      },
+    });
+    groupCbs.set(g.id, cb);
+    return h('label.check', cb, h('span', h('b', g.name), h('span.small.muted', ` (${fmt.num(g.count)})`)));
+  }));
+
+  groupsWrap.append(
+    h('div.row',
+      h('span.small.muted', 'Быстрый выбор:'),
+      ui.btn('Обычные пользователи', {
+        small: true,
+        onclick: () => {
+          selectedGroups.clear();
+          groups.forEach(g => { const ok = g.level === 0; if (ok) selectedGroups.add(g.id); groupCbs.get(g.id).checked = ok; });
+          updateEst();
+        },
+      }),
+      ui.btn('Персонал (модеры и админы)', {
+        small: true,
+        onclick: () => {
+          selectedGroups.clear();
+          groups.forEach(g => { const ok = g.level >= 1; if (ok) selectedGroups.add(g.id); groupCbs.get(g.id).checked = ok; });
+          updateEst();
+        },
+      }),
+      ui.btn('Все группы', {
+        small: true,
+        onclick: () => {
+          groups.forEach(g => { selectedGroups.add(g.id); groupCbs.get(g.id).checked = true; });
+          updateEst();
+        },
+      }),
+    ),
+    groupBoxes,
+  );
+
+  drawTargets();
+  updateEst();
+
+  const previewBtn = ui.btn('Предпросмотр', {
+    ic: 'eye',
+    onclick: async () => {
+      const raw = editor.value.trim();
+      if (!raw) { ui.toast('Введите текст для предпросмотра', 'error'); return; }
+      const r = await api.post('/api/admin/broadcast/preview', { raw });
+      const htmlEl = h('div.text');
+      htmlEl.innerHTML = r.html || '';
+      previewWrap.style.display = '';
+      previewWrap.replaceChildren(
+        h('div.small.muted', { style: 'margin-bottom:6px' }, '👁 Предпросмотр уведомления:'),
+        titleIn.value.trim() ? h('div', { style: 'font-weight:700;margin-bottom:4px' }, titleIn.value.trim()) : null,
+        htmlEl,
+        linkIn.value.trim() ? h('div', { style: 'margin-top:8px' }, h('span.btn.sm.primary', 'Перейти →')) : null,
+      );
+    },
+  });
+
+  const sendBtn = ui.btn('Отправить рассылку', {
+    ic: 'send', kind: 'primary',
+    onclick: async () => {
+      const title = titleIn.value.trim();
+      const raw = editor.value.trim();
+      const link = linkIn.value.trim();
+      if (!title) { ui.toast('Введите заголовок уведомления', 'error'); return; }
+      if (!raw) { ui.toast('Введите текст уведомления', 'error'); return; }
+      if (target === 'groups' && selectedGroups.size === 0) { ui.toast('Выберите хотя бы одну группу', 'error'); return; }
+      const est = calcEst();
+      if (!(await ui.confirm(`Отправить уведомление «${title}» (${fmt.num(est)} получателей)?`))) return;
+      const r = await api.post('/api/admin/broadcast', {
+        title, raw, link, target,
+        group_ids: [...selectedGroups],
+      });
+      ui.ok(`Рассылка отправлена (${fmt.num(r.sent)} чел.)!`);
+      router.render();
+    },
+  });
+
+  function openEditModal(it) {
+    const eTitle = h('input.input', { value: it.title || '', maxlength: 120 });
+    const eLink = h('input.input', { value: it.link || '', maxlength: 200, placeholder: '/news или https://…' });
+    const eEd = ui.bbEditor({ value: it.raw || '', rows: 6, maxlength: 4000 });
+    const mo = ui.modal({
+      title: 'Редактировать рассылку',
+      wide: true,
+      body: h('div.stack',
+        h('div.small.muted', 'Изменения мгновенно обновятся в уведомлениях у всех получателей.'),
+        h('div.field', h('label', 'Заголовок'), eTitle),
+        h('div.field', h('label', 'Текст уведомления (BB-коды)'), eEd.el),
+        h('div.field', h('label', 'Ссылка (необязательно)'), eLink),
+        h('div.row',
+          ui.btn('Сохранить изменения', {
+            ic: 'check', kind: 'primary',
+            onclick: async () => {
+              await api.put('/api/admin/broadcast/' + it.id, {
+                title: eTitle.value.trim(),
+                raw: eEd.value.trim(),
+                link: eLink.value.trim(),
+              });
+              ui.ok('Рассылка обновлена');
+              mo.close();
+              router.render();
+            },
+          }),
+        ),
+      ),
+    });
+  }
+
+  const historyList = items.length
+    ? h('div.list', items.map(it => {
+      const htmlEl = h('div.text', { style: 'margin-top:6px' });
+      htmlEl.innerHTML = it.html || '';
+      return h('div.list-item', { style: 'align-items:flex-start' },
+        it.author ? ui.avatar(it.author, 36) : null,
+        h('div.main',
+          h('div.row', { style: 'gap:6px' },
+            h('b', it.title),
+            h('span.badge.primary', it.audience || it.target),
+            h('span.badge.ok', `${fmt.num(it.sent_count)} чел.`),
+          ),
+          h('div.meta', it.author ? ui.userLink(it.author) : '', ' · ', fmt.ago(it.created), it.updated && it.updated > it.created ? ' (ред.)' : ''),
+          htmlEl,
+          it.link ? h('div.small', { style: 'margin-top:4px' }, 'Ссылка: ', h('a', { href: it.link }, it.link)) : null,
+        ),
+        h('div.row', { style: 'gap:6px;flex:none' },
+          ui.btn('Изменить', { small: true, ic: 'edit', onclick: () => openEditModal(it) }),
+          ui.btn('', {
+            small: true, kind: 'danger', ic: 'trash', title: 'Удалить рассылку и уведомления',
+            onclick: async () => {
+              if (!(await ui.confirm('Удалить рассылку и убрать её из уведомлений всех пользователей?', { danger: true }))) return;
+              await api.del('/api/admin/broadcast/' + it.id);
+              ui.ok('Рассылка удалена');
+              router.render();
+            },
+          }),
+        ),
+      );
+    }))
+    : ui.empty('Рассылок ещё не было', 'bell');
+
+  return [
+    crumbs({ title: 'Рассылка уведомлений' }),
+    ui.pageHead('Рассылка уведомлений', estBadge),
+    h('div.card',
+      h('div.card-title', icon('send', 17), 'Новое уведомление'),
+      h('div.card-body.stack',
+        h('div.field', h('label', 'Кому отправить'), targetChips),
+        groupsWrap,
+        h('div.field', h('label', 'Заголовок уведомления'), titleIn),
+        h('div.field', h('label', 'Текст уведомления (поддерживаются все BB-коды и смайлы)'), editor.el),
+        h('div.field', h('label', 'Ссылка для кнопки «Перейти» (необязательно)'), linkIn),
+        previewWrap,
+        h('div.row', sendBtn, previewBtn),
+      ),
+    ),
+    h('div.card',
+      h('div.card-title', icon('clock', 17), 'История рассылок'),
+      historyList,
+    ),
+  ];
+}, { auth: true, access: 'adm_panel_show' });
