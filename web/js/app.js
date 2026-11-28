@@ -147,7 +147,7 @@ async function drawSide() {
   const mk = (href, ic, label, key) => h('a', { href }, icon(ic, 18), label, key && c[key] ? h('span.cnt', c[key]) : null);
   const parts = [];
 
-  // 1. Главное — самые частые разделы (всегда сверху)
+  // 1. Главное — ежедневные разделы
   const mainNav = h('nav.nav',
     u ? h('a.nav-create', { href: '/create' }, icon('plus', 18), 'Создать публикацию') : null,
     mk('/', 'home', 'Главная'),
@@ -161,70 +161,39 @@ async function drawSide() {
   }
   parts.push(mainNav);
 
-  // 2. Разделы и медиа (сообщества, клипы, музыка, форум, фото, файлы и др. из /api/menu)
-  const mediaNav = h('nav.nav', h('div.nav-title', 'Разделы и медиа'));
-  const seenUrls = new Set(['/', '/feed', '/music', '/radio', '/games', '/pet', '/arena', '/pixel', '/shop', '/quests', '/vip', '/mail', '/chats']);
-  const menuItems = (state.menu || []).filter(m => m.type !== 'razd');
-  // Приоритетные разделы из /api/menu (Клипы, Сообщества) ставим первыми, затем Музыку, затем остальные
-  const normUrl = url => (url || '').replace(/\/+$/, '') || '/';
-  const priority = ['/shorts', '/groups'];
-  const firstMenu = [];
-  const restMenu = [];
-  menuItems.forEach(m => {
-    const nu = normUrl(m.url);
-    if (seenUrls.has(nu)) return;
-    seenUrls.add(nu);
-    if (priority.includes(nu)) firstMenu.push(m);
-    else restMenu.push(m);
-  });
-  firstMenu.forEach(m => mediaNav.append(h('a', { href: m.url }, icon(menuIcon(m.icon), 18), m.name, m.count ? h('span.cnt', m.count) : null)));
-  mediaNav.append(mk('/music', 'music', 'Музыка'));
-  mediaNav.append(mk('/radio', 'rss', 'Онлайн-Радио'));
+  // 2. Медиа и общение — 5 ключевых разделов
+  const menuCount = url => {
+    const nu = url.replace(/\/+$/, '');
+    const m = (state.menu || []).find(x => (x.url || '').replace(/\/+$/, '') === nu);
+    return (m && m.count) || '';
+  };
+  const mkM = (href, ic, label) => {
+    const cnt = menuCount(href);
+    return h('a', { href }, icon(ic, 18), label, cnt ? h('span.cnt', cnt) : null);
+  };
+  const mediaNav = h('nav.nav', h('div.nav-title', 'Медиа и общение'),
+    mkM('/groups', 'users', 'Сообщества'),
+    mkM('/shorts', 'video', 'Клипы'),
+    mk('/music', 'music', 'Музыка'),
+    mk('/radio', 'rss', 'Онлайн-Радио'),
+    mkM('/forum', 'forum', 'Форум'));
   (state.plugins || []).forEach(p => (p.menu || []).filter(m => !m.section || m.section === 'media').forEach(m => mediaNav.append(mk(m.href, m.icon || 'grid', m.title))));
-  restMenu.slice(0, 3).forEach(m => mediaNav.append(h('a', { href: m.url }, icon(menuIcon(m.icon), 18), m.name, m.count ? h('span.cnt', m.count) : null)));
   parts.push(mediaNav);
 
-  // 3. Активность, игры и бонусы
-  const gamesNav = h('nav.nav', h('div.nav-title', 'Игры и бонусы'),
-    u ? mk('/quests', 'award', 'Задания и бонусы') : null,
+  // 3. Игры и сервисы — компактно + единый каталог «Все сервисы»
+  const srvNav = h('nav.nav', h('div.nav-title', 'Игры и сервисы'),
     mk('/arena', 'zap', 'Онлайн-Арена'),
     mk('/pixel', 'grid', 'Пиксель-Баттл'),
     mk('/pet', 'heart', 'Тамагочи'),
-    mk('/games', 'dice', 'Мини-игры'),
-    mk('/shop', 'shopping-bag', 'Магазин рамок'),
-    u ? mk('/vip', 'crown', 'VIP-подписка') : null);
-  (state.plugins || []).forEach(p => (p.menu || []).filter(m => m.section === 'games').forEach(m => gamesNav.append(mk(m.href, m.icon || 'grid', m.title))));
-  parts.push(gamesNav);
+    u ? mk('/user/money', 'coins', 'DCMS Банк') : null,
+    mk('/services', 'menu', 'Все сервисы'));
+  (state.plugins || []).forEach(p => (p.menu || []).filter(m => m.section === 'games').forEach(m => srvNav.append(mk(m.href, m.icon || 'grid', m.title))));
+  parts.push(srvNav);
 
-  // 4. Администрирование (видимо сразу для модераторов/админов)
+  // 4. Администрирование (для персонала и техподдержки)
   if (u && can('adm_panel_show')) {
     parts.push(h('nav.nav', mk('/admin', 'shield', 'Администрирование', 'admin')));
   }
-
-  // 5. Ещё — сворачиваемый блок для дополнительных разделов и инструментов
-  const moreNav = h('div.nav-more-list');
-  if (u) {
-    moreNav.append(
-      mk('/user/tape', 'rss', 'События', 'tape'),
-      mk('/user/discussions', 'message-circle', 'Обсуждения', 'discussions'),
-      mk('/user/myguest', 'eye', 'Гости', 'myguest'),
-      mk('/user/bookmark', 'bookmark', 'Закладки'),
-      mk('/user/gift', 'gift', 'Подарки'),
-      mk('/user/money', 'coins', 'Монеты'),
-      mk('/user/settings', 'settings', 'Настройки'),
-      mk('/support', 'message-circle', 'Техподдержка'),
-      mk('/accounts', 'users', 'Аккаунты'));
-  }
-  restMenu.slice(3).forEach(m => moreNav.append(h('a', { href: m.url }, icon(menuIcon(m.icon), 18), m.name, m.count ? h('span.cnt', m.count) : null)));
-  (state.plugins || []).forEach(p => (p.menu || []).filter(m => m.section === 'more').forEach(m => moreNav.append(mk(m.href, m.icon || 'grid', m.title))));
-  if (!isNativeClient()) moreNav.append(mk('/apps', 'smartphone', 'Приложения'));
-  moreNav.append(mk('/developers', 'key', 'Разработчикам (API)'));
-
-  const moreOpen = location.pathname.startsWith('/user/') || location.pathname.startsWith('/developers') || location.pathname.startsWith('/apps');
-  const moreDetails = h('details.nav.nav-more', moreOpen ? { open: true } : null,
-    h('summary.nav-more-sum', icon('grid', 17), 'Ещё разделы', icon('chevron-down', 16)),
-    moreNav);
-  parts.push(moreDetails);
 
   const head = h('div.side-head',
     h('a.logo', { href: '/' }, h('span.logo-mark', icon('message-circle', 18)), h('span', state.config.site_name || 'DCMS Social')),
