@@ -499,8 +499,9 @@ router.add('/admin/plugins', async ctx => {
       }
       return h('div.field', h('label', s.label || s.key), ctrl, s.help ? h('div.hint', s.help) : null);
     });
-    const mo = ui.modal('Настройки: ' + ((p.manifest && p.manifest.name) || p.id),
-      h('div.stack',
+    const mo = ui.modal({
+      title: 'Настройки: ' + ((p.manifest && p.manifest.name) || p.id),
+      body: h('div.stack',
         ...fields,
         h('div.row',
           ui.btn('Сохранить настройки', {
@@ -513,18 +514,22 @@ router.add('/admin/plugins', async ctx => {
             },
           }),
         ),
-      ));
+      ),
+    });
   }
 
   function openLogsModal(p) {
     const lines = p.logs || [];
-    ui.modal('Логи плагина: ' + p.id,
-      h('div.stack',
+    ui.modal({
+      title: 'Логи плагина: ' + p.id,
+      wide: true,
+      body: h('div.stack',
         p.error ? h('div.bb-box.bb-box-danger', 'Последняя ошибка: ', p.error) : null,
         lines.length
           ? h('pre.bb-code', { style: 'max-height:55vh;margin:0' }, lines.join('\n'))
           : h('div.muted.small', 'Логи пусты'),
-      ));
+      ),
+    });
   }
 
   const cards = items.length ? items.map(p => {
@@ -532,6 +537,7 @@ router.add('/admin/plugins', async ctx => {
     const perms = mf.permissions || [];
     const adminPages = mf.admin_pages || [];
     const hasSettings = (mf.settings || []).length > 0;
+    const hasLogs = ((p.logs || []).length > 0) || !!p.error;
     return h('div.card.pad.stack',
       h('div.row',
         h('div.grow',
@@ -563,7 +569,7 @@ router.add('/admin/plugins', async ctx => {
           },
         }) : null,
         hasSettings ? ui.btn('Настройки', { small: true, ic: 'settings', onclick: () => openSettingsModal(p) }) : null,
-        ui.btn('Логи', { small: true, onclick: () => openLogsModal(p) }),
+        hasLogs ? ui.btn('Логи', { small: true, onclick: () => openLogsModal(p) }) : null,
         ...(p.enabled ? adminPages.map(ap => ui.btn(ap.title || 'Страница админки', { small: true, kind: 'primary', href: ap.href })) : []),
         ui.btn('Удалить', {
           small: true, kind: 'danger', ic: 'trash',
