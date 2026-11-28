@@ -10,11 +10,12 @@
 - **Файлы**: `account.go`, `captcha.go`, `mfa_app.go`, `push.go`, `settings.go`, `totp.go`.
 - **Функциональность**:
   - Регистрация (`open` / `close` / `open_mail` с подтверждением почты), вход, выход, сброс пароля по email, смена пароля/ника, управление сессиями, журнал входов (`user_log`), настройки приватности (`user_set`) и оформления (`theme`, `accent`).
+  - **Мультиаккаунт (`/accounts`)**: безопасное хранение до 8 активных сессий в `HttpOnly` cookie `dcms_accs`, мгновенное переключение между аккаунтами без повторного ввода пароля (`GET /api/accounts`, `POST /api/accounts/switch`, `POST /api/accounts/remove`).
   - **Интерактивная 3-режимная капча** (`captcha.go`): `slider` (пазл-слайдер), `rotate` (поворот фигуры), `click` (выбор геометрических фигур). Устанавливает глобальный хук `core.CaptchaCheck`.
   - **TOTP 2FA** (`totp.go`): RFC 6238, секрет скрыт по умолчанию, QR-код генерируется на сервере по требованию (`GET /api/settings/2fa/qr`).
   - **Аппаратный Android 2FA** (`mfa_app.go`): подтверждение входа со смартфона через `AndroidKeyStore` (ECDSA P-256) с Number Matching (2-значный код) и SSE-событием `mfa_request`.
   - **Web Push** (`push.go`): сохранение подписок браузера (`push_subs`).
-- **Ключевые API**: `/api/login`, `/api/register`, `/api/logout`, `/api/captcha/*`, `/api/pass/*`, `/api/settings/*`, `/api/settings/2fa/*`, `/api/mfa/app/*`, `/api/push/*`.
+- **Ключевые API**: `/api/login`, `/api/register`, `/api/logout`, `/api/accounts/*`, `/api/captcha/*`, `/api/pass/*`, `/api/settings/*`, `/api/settings/2fa/*`, `/api/mfa/app/*`, `/api/push/*`.
 
 ### `profile` ([`internal/mods/profile/`](../internal/mods/profile/))
 - **Файлы**: `profile.go`, `anketa.go`, `lists.go`, `social.go`.
@@ -25,12 +26,21 @@
 - **Ключевые API**: `/api/users/{id}`, `/api/users`, `/api/users/online`, `/api/stena/*`, `/api/status/*`, `/api/friends/*`, `/api/myguest`, `/api/rating/*`.
 
 ### `admin` ([`internal/mods/admin/`](../internal/mods/admin/))
-- **Файлы**: `admin.go`, `bans.go`, `system.go`.
+- **Файлы**: `admin.go`, `bans.go`, `system.go`, `broadcast.go`, `promos.go`, `tools.go`.
 - **Функциональность**:
   - Панель управления сайтом, системные настройки (`kv`), управление пунктами меню (`menu`), группами прав (`user_group`, `user_group_access`), пользователями (смена группы, баланса, верификации, удаление).
-  - Баны пользователей (`ban`) и диапазонов IP (`ban_ip`), разбор жалоб (`spamus`), просмотр совпадений (`user_collision`), лог действий администрации (`admin_log`).
-  - Статистика посещаемости (`visit_everyday`, `visit_today`, `user_ref`), диагностика БД (`DB.Stats()`), скачивание полного SQL-дампа (`DB.DumpSQL`).
-- **Ключевые API**: `/api/admin/*`, `/api/ban/*`, `/api/spam/*`.
+  - **Рассылка уведомлений** (`broadcast.go`, `/admin/broadcast`): таргетинг (все, выбранные группы, VIP, онлайн), полноценные BB-коды, предпросмотр, история с редактированием и удалением.
+  - **Промокоды** (`promos.go`, `/admin/promos` + `POST /api/promos/redeem`): коды на монеты, баллы или дни VIP с лимитом активаций и сроком действия.
+  - **Расширенные инструменты** (`tools.go`): режим техработ и глобальный баннер (`/admin/maintenance`), детектор мультиаккаунтов/клонов по IP (`/admin/collisions`), антиспам и контроль активных сессий (`/admin/security`), менеджер диска и очистки (`/admin/storage`), живой монитор сервера RAM/горутин/SSE/онлайна (`/admin/monitor`), имперсонация «Войти как пользователь» для Создателя (`dcms_imp`).
+  - Баны пользователей (`ban`) и диапазонов IP (`ban_ip`), разбор жалоб (`spamus`), лог действий администрации (`admin_log`), статистика посещаемости, SQL-дамп (`DB.DumpSQL`).
+- **Ключевые API**: `/api/admin/*`, `/api/promos/redeem`, `/api/ban/*`, `/api/spam/*`.
+
+### `support` ([`internal/mods/support/`](../internal/mods/support/))
+- **Файлы**: `support.go`.
+- **Функциональность**:
+  - **Система тикетов техподдержки с 3-уровневой эскалацией** (`L1 Сотрудник техподдержки` → `L2 Модераторы разделов` → `L3 Старшая администрация`).
+  - Новые тикеты пользователей поступают в группу «Сотрудник техподдержки» (ID `16`, право `support_tickets`), откуда их можно закрыть или передать профильному модератору раздела / администратору с внутренним служебным комментарием (`is_internal`, скрыт от пользователя) и мгновенным уведомлением (`support_transfer`).
+- **Ключевые API**: `GET/POST /api/support/tickets`, `GET /api/support/tickets/{id}`, `POST /api/support/tickets/{id}/reply`, `POST /api/support/tickets/{id}/transfer`, `POST /api/support/tickets/{id}/status`, `GET /api/admin/support/tickets`.
 
 ---
 

@@ -66,7 +66,7 @@ import { h, api, ui, router, state, icon, fmt, events, bus, can, pagedList } fro
 
 | Файл | Основные маршруты | Назначение |
 | :--- | :--- | :--- |
-| `account.js` | `/login`, `/reg`, `/pass`, `/user/settings*`, `/user/log`, `/ban` | Вход, регистрация с капчей, восстановление пароля, настройки профиля, 2FA (TOTP + Android App), сессии. |
+| `account.js` | `/login`, `/reg`, `/pass`, `/accounts`, `/user/settings*`, `/user/log`, `/ban` | Вход, регистрация с капчей, мультиаккаунт и переключение (`/accounts`), настройки профиля, 2FA (TOTP + Android App), сессии. |
 | `profile.js` | `/id:id`, `/user/stena/:id`, `/user/status/:id`, `/user/frends*`, `/user/myguest`, `/user/users*` | Страница профиля (с карточкой питомца и VIP-оформлением), стена, статусы, друзья, гости, анкета. |
 | `feeds.js` | `/mail`, `/mail/:id`, `/user/notification`, `/user/tape`, `/user/discussions` | 1-на-1 мессенджер со стикерами, реакциями, вложениями и звонками; уведомления, события, обсуждения. |
 | `chats.js` | `/chats`, `/chats/:id` | Многопользовательские групповые чаты (мессенджер). |
@@ -90,4 +90,6 @@ import { h, api, ui, router, state, icon, fmt, events, bus, can, pagedList } fro
 | `developers.js` | `/developers*`, `/oauth/authorize` | Портал разработчиков: OAuth 2.0 приложения, токены, документация API v1. |
 | `apps.js` | `/apps` | Страница скачивания Android APK и Desktop-клиентов (Linux/Windows). |
 | `create.js` | `/create` | Единый центр создания публикаций (статус, фото, клип, история, дневник, тема, трек). |
-| `admin.js` | `/admin*` | Панель администратора: пользователи, права, настройки, баны, жалобы, меню, реклама, статистика, SQL-бэкап. |
+| `support.js` | `/support`, `/support/:id`, `/admin/support`, `/admin/support/:id` | Тикеты техподдержки, переписка, передача между отделами (L1 → L2 → L3) и внутренние заметки. |
+| `admin.js` | `/admin`, `/admin/users`, `/admin/broadcast`, `/admin/plugins`, `/admin/groups`, `/admin/backup` и др. | Адаптивная панель администратора с категориями и живым поиском, рассылка уведомлений, менеджер JS-плагинов, управление пользователями и имперсонация. |
+| `admin_tools.js` | `/admin/promos`, `/admin/maintenance`, `/admin/collisions`, `/admin/security`, `/admin/storage`, `/admin/monitor` | Промокоды, режим техработ и глобальный баннер, детектор клонов, антиспам и сессии, диск и очистка, живой монитор сервера. |

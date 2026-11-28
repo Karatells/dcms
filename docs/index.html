@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DCMS Social — Документация движка</title>
+  <meta name="description" content="DCMS Social — современная модульная социальная сеть на Go (один бинарник) + Vanilla JS SPA + MariaDB + SSE + WebRTC + JS-плагины + Android & Desktop клиенты.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236366f1'/%3E%3Cpath d='M20 22h16a10 10 0 0 1 0 20H20z' fill='none' stroke='white' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --accent: #6366f1;
+      --accent-2: #ec4899;
+      --accent-soft: rgba(99, 102, 241, .14);
+      --bg: #f4f5f9;
+      --bg-card: #ffffff;
+      --bg-sunken: #eef0f6;
+      --bg-hover: #eceef7;
+      --text: #1c2033;
+      --muted: #646b8a;
+      --border: #e2e5f0;
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+      --ok: #16a34a;
+      --shadow: 0 2px 14px -4px rgba(15, 23, 42, .08);
+      --r: 14px;
+      --side: 276px;
+      --top: 58px;
+      --font: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    :root[data-theme="dark"] {
+      --bg: #0b0d1a;
+      --bg-card: #14182a;
+      --bg-sunken: #0f1222;
+      --bg-hover: #1d2239;
+      --text: #e8eaf6;
+      --muted: #8e94b5;
+      --border: #262c4a;
+      --accent-soft: rgba(99, 102, 241, .22);
+      --shadow: 0 10px 30px -12px rgba(0, 0, 0, .65);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font: 15px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
+    a { color: #818cf8; text-decoration: none; }
+    :root[data-theme="light"] a { color: #4f46e5; }
+    a:hover { text-decoration: underline; }
+
+    /* Topbar */
+    .topbar {
+      position: sticky; top: 0; z-index: 40; height: var(--top);
+      display: flex; align-items: center; gap: 12px; padding: 0 18px;
+      background: color-mix(in srgb, var(--bg-card) 86%, transparent);
+      backdrop-filter: blur(14px); border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.05rem; color: var(--text); letter-spacing: -.02em; }
+    .brand:hover { text-decoration: none; }
+    .logo-mark {
+      width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 900;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 6px 14px -6px var(--accent);
+    }
+    .top-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
+      font: 600 .88rem/1.2 var(--font); cursor: pointer; transition: .15s; text-decoration: none;
+    }
+    .btn:hover { background: var(--bg-hover); text-decoration: none; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .burger { display: none; }
+
+    /* Shell */
+    .shell {
+      display: grid; grid-template-columns: var(--side) minmax(0, 1fr);
+      max-width: 1280px; margin: 0 auto; gap: 24px; padding: 20px 18px 60px;
+    }
+    .side {
+      position: sticky; top: calc(var(--top) + 18px); align-self: start;
+      max-height: calc(100vh - var(--top) - 36px); overflow-y: auto;
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r);
+      padding: 12px; box-shadow: var(--shadow);
+    }
+    .side-search {
+      width: 100%; padding: 8px 11px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--bg-sunken); color: var(--text); font: inherit; font-size: .88rem; margin-bottom: 10px; outline: none;
+    }
+    .side-search:focus { border-color: var(--accent); }
+    .nav-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; padding: 6px 10px 4px; }
+    .nav-link {
+      display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px;
+      color: var(--text); font-weight: 500; font-size: .9rem; cursor: pointer; transition: .12s;
+    }
+    .nav-link:hover { background: var(--bg-hover); text-decoration: none; }
+    .nav-link.active { background: var(--accent-soft); color: #818cf8; font-weight: 700; }
+    :root[data-theme="light"] .nav-link.active { color: #4f46e5; }
+
+    main { min-width: 0; }
+
+    /* Hero / Landing */
+    .hero {
+      padding: 34px 28px; border-radius: 20px; color: #fff; margin-bottom: 22px;
+      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #db2777 100%);
+      box-shadow: 0 20px 45px -16px rgba(99, 102, 241, .5);
+      position: relative; overflow: hidden;
+    }
+    .hero h1 { margin: 0 0 10px; font-size: clamp(1.7rem, 3.2vw, 2.4rem); line-height: 1.15; letter-spacing: -.02em; }
+    .hero p { margin: 0 0 18px; font-size: 1.02rem; opacity: .92; max-width: 680px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 18px; }
+    .pill { padding: 4px 10px; border-radius: 999px; font-size: .76rem; font-weight: 700; background: rgba(255,255,255,.18); backdrop-filter: blur(6px); }
+    .hero-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+    .hero .btn { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.32); color: #fff; }
+    .hero .btn.primary { background: #fff; color: #4f46e5; border-color: #fff; }
+
+    .install-box {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r);
+      padding: 18px 20px; margin-bottom: 22px; box-shadow: var(--shadow);
+    }
+    .install-cmd {
+      display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 12px 14px;
+      border-radius: 10px; background: var(--code-bg); color: var(--code-fg);
+      font: .86rem/1.4 var(--mono); overflow-x: auto;
+    }
+    .install-cmd code { flex: 1; white-space: nowrap; }
+
+    .feat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin-bottom: 24px; }
+    .feat {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r);
+      padding: 18px; box-shadow: var(--shadow); transition: transform .15s, border-color .15s;
+    }
+    .feat:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .feat-ic { font-size: 1.55rem; margin-bottom: 8px; }
+    .feat h3 { margin: 0 0 6px; font-size: 1rem; }
+    .feat p { margin: 0; font-size: .88rem; color: var(--muted); }
+
+    /* Markdown Viewer */
+    .doc-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r);
+      padding: 28px 32px; box-shadow: var(--shadow);
+    }
+    .md h1 { font-size: 1.85rem; margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); line-height: 1.2; }
+    .md h2 { font-size: 1.35rem; margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+    .md h3 { font-size: 1.08rem; margin: 20px 0 8px; }
+    .md h4 { font-size: .98rem; margin: 16px 0 6px; color: var(--muted); }
+    .md p { margin: 0 0 12px; }
+    .md ul, .md ol { margin: 0 0 14px; padding-left: 22px; }
+    .md li { margin-bottom: 5px; }
+    .md hr { border: 0; border-top: 1px solid var(--border); margin: 22px 0; }
+    .md blockquote {
+      margin: 12px 0; padding: 10px 14px; border-left: 3px solid var(--accent);
+      background: var(--accent-soft); border-radius: 0 10px 10px 0;
+    }
+    .md code {
+      font-family: var(--mono); font-size: .85em; padding: 2px 6px; border-radius: 6px;
+      background: var(--bg-sunken); border: 1px solid var(--border);
+    }
+    .md pre {
+      position: relative; margin: 14px 0; padding: 14px 16px; border-radius: 12px;
+      background: var(--code-bg); color: var(--code-fg); overflow-x: auto; font: .84rem/1.5 var(--mono);
+    }
+    .md pre code { background: none; border: 0; padding: 0; color: inherit; font-size: inherit; }
+    .copy-btn {
+      position: absolute; top: 8px; right: 8px; padding: 4px 9px; border-radius: 7px;
+      background: rgba(255,255,255,.12); color: #e2e8f0; border: 1px solid rgba(255,255,255,.18);
+      font: 600 .74rem var(--font); cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(255,255,255,.22); }
+    .table-wrap { overflow-x: auto; margin: 14px 0; border: 1px solid var(--border); border-radius: 10px; }
+    .md table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    .md th { text-align: left; padding: 9px 12px; background: var(--bg-sunken); border-bottom: 1px solid var(--border); font-weight: 700; white-space: nowrap; }
+    .md td { padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .md tr:last-child td { border-bottom: 0; }
+
+    .doc-pager { display: flex; justify-content: space-between; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+    .scrim { display: none; }
+
+    @media (max-width: 900px) {
+      .shell { grid-template-columns: 1fr; padding: 14px 12px 50px; }
+      .burger { display: inline-flex; }
+      .side {
+        position: fixed; z-index: 60; top: 0; left: 0; bottom: 0; max-height: none; width: min(300px, 85vw);
+        border-radius: 0; transform: translateX(-105%); transition: transform .2s ease;
+      }
+      body.nav-open .side { transform: none; }
+      .scrim { display: block; position: fixed; inset: 0; z-index: 55; background: rgba(0,0,0,.55); opacity: 0; pointer-events: none; transition: opacity .2s; }
+      body.nav-open .scrim { opacity: 1; pointer-events: auto; }
+      .doc-card { padding: 18px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <button class="btn burger" id="burgerBtn" type="button" aria-label="Меню">☰</button>
+    <a class="brand" href="#home">
+      <span class="logo-mark">D</span>
+      <span>DCMS Social Docs</span>
+    </a>
+    <div class="top-right">
+      <a class="btn" href="https://github.com/Karatells/dcms" target="_blank" rel="noopener">GitHub</a>
+      <button class="btn" id="themeBtn" type="button" title="Переключить тему">☀️ / 🌙</button>
+    </div>
+  </header>
+
+  <div class="scrim" id="scrim"></div>
+
+  <div class="shell">
+    <aside class="side" id="sidebar">
+      <input class="side-search" id="navFilter" type="search" placeholder="Поиск по разделам…">
+      <div class="nav-label">Обзор</div>
+      <div id="navList"></div>
+    </aside>
+    <main id="content"></main>
+  </div>
+
+  <script>
+    const DOCS = [
+      { id: 'home', title: '🏠 Главная и обзор', file: null },
+      { id: 'README', title: '📚 Оглавление и стек', file: 'README.md' },
+      { id: '01-architecture-and-core', title: '01. Архитектура, ядро и Store', file: '01-architecture-and-core.md' },
+      { id: '02-database-schema', title: '02. База данных (138 таблиц)', file: '02-database-schema.md' },
+      { id: '03-backend-modules', title: '03. Модули бэкенда (27 модулей)', file: '03-backend-modules.md' },
+      { id: '04-frontend-architecture', title: '04. Фронтенд SPA и страницы', file: '04-frontend-architecture.md' },
+      { id: '05-design-system', title: '05. Дизайн-система и CSS', file: '05-design-system.md' },
+      { id: '06-module-development-guide', title: '06. Разработка модулей', file: '06-module-development-guide.md' },
+      { id: '07-clients-and-deployment', title: '07. Android/Desktop и деплой', file: '07-clients-and-deployment.md' },
+      { id: '08-plugin-system', title: '08. Внешние JS-плагины (Goja)', file: '08-plugin-system.md' },
+    ];
+
+    const FEATURES = [
+      ['⚡', 'Один Go-бинарник', 'Go 1.24 + встроенный фронтенд через embed.FS, MariaDB с автомиграциями (138 таблиц), нулевая сборка JS.'],
+      ['💬', 'Мессенджер и WebRTC', 'Личные и групповые чаты со стикерами, реакциями, голосовыми и 1-на-1 аудио/видео звонками поверх SSE.'],
+      ['🧩', 'JS-плагины без перекомпиляции', 'Встроенная песочница Goja + ES-модули, установка .zip из админки, декларативные настройки и свои страницы в /admin.'],
+      ['🎮', 'Игры и Интерактив', 'Онлайн-Арена 20Hz (Арена Захвата + Бомбер с BFS-ботами), Пиксель-Баттл 128×128, Тамагочи с VIP-питомцами и одеждой.'],
+      ['📻', 'Онлайн-Радио (VLC / ICY)', 'Настоящий HTTP MP3-поток с ICY-метаданными и .m3u для VLC/AIMP, заказы треков за баллы и живой чат эфира.'],
+      ['💳', 'DCMS Банк и Мультиаккаунт', 'Виртуальная карта DCMS PAY, переводы монет/баллов, история операций, промокоды и переключение до 8 аккаунтов (/accounts).'],
+      ['🎫', 'Техподдержка L1 → L2 → L3', 'Тикеты с ролью «Сотрудник техподдержки», передача модераторам разделов и старшей администрации, внутренние заметки.'],
+      ['📱', 'Android & Desktop клиенты', 'Нативный Android APK (аппаратный 2FA AndroidKeyStore, Clip Studio 60с) и Electron Desktop (Linux/Windows) с автообновлением.'],
+    ];
+
+    // Тема
+    const savedTheme = localStorage.getItem('dcms_docs_theme') || 'dark';
+    document.documentElement.dataset.theme = savedTheme;
+    document.getElementById('themeBtn').onclick = () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      localStorage.setItem('dcms_docs_theme', next);
+    };
+
+    // Мобильное меню
+    const toggleNav = open => document.body.classList.toggle('nav-open', open);
+    document.getElementById('burgerBtn').onclick = () => toggleNav(!document.body.classList.contains('nav-open'));
+    document.getElementById('scrim').onclick = () => toggleNav(false);
+
+    // Автономный Markdown → HTML рендерер
+    function esc(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function inlineMd(s) {
+      let out = esc(s);
+      out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
+      out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, txt, href) => {
+        if (href.startsWith('./') && href.endsWith('.md')) {
+          const id = href.slice(2, -3);
+          return `<a href="#${id}">${txt}</a>`;
+        }
+        if (href.startsWith('../')) {
+          const gh = 'https://github.com/Karatells/dcms/blob/main/' + href.slice(3);
+          return `<a href="${gh}" target="_blank" rel="noopener">${txt}</a>`;
+        }
+        return `<a href="${href}" target="_blank" rel="noopener">${txt}</a>`;
+      });
+      return out;
+    }
+    function renderMarkdown(md) {
+      const lines = md.replace(/\r\n/g, '\n').split('\n');
+      let html = '', i = 0;
+      while (i < lines.length) {
+        const line = lines[i];
+        // Fenced code
+        if (line.startsWith('```')) {
+          const code = [];
+          i++;
+          while (i < lines.length && !lines[i].startsWith('```')) { code.push(lines[i]); i++; }
+          i++;
+          html += `<pre><button class="copy-btn" type="button">Копировать</button><code>${esc(code.join('\n'))}</code></pre>`;
+          continue;
+        }
+        if (/^---+$/.test(line.trim())) { html += '<hr>'; i++; continue; }
+        const hm = line.match(/^(#{1,4})\s+(.+)$/);
+        if (hm) {
+          const lvl = hm[1].length;
+          html += `<h${lvl}>${inlineMd(hm[2])}</h${lvl}>`;
+          i++; continue;
+        }
+        if (line.startsWith('> ')) {
+          const bq = [];
+          while (i < lines.length && lines[i].startsWith('> ')) { bq.push(lines[i].slice(2)); i++; }
+          html += `<blockquote>${inlineMd(bq.join('<br>'))}</blockquote>`;
+          continue;
+        }
+        // Table
+        if (line.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|/.test(lines[i + 1])) {
+          const parseRow = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+          const headers = parseRow(line);
+          i += 2;
+          let t = '<div class="table-wrap"><table><thead><tr>' + headers.map(h => `<th>${inlineMd(h)}</th>`).join('') + '</tr></thead><tbody>';
+          while (i < lines.length && lines[i].includes('|') && lines[i].trim() !== '') {
+            const cells = parseRow(lines[i]);
+            t += '<tr>' + cells.map(c => `<td>${inlineMd(c)}</td>`).join('') + '</tr>';
+            i++;
+          }
+          t += '</tbody></table></div>';
+          html += t;
+          continue;
+        }
+        // Unordered list
+        if (/^\s*[-*]\s+/.test(line)) {
+          let ul = '<ul>';
+          while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+            ul += `<li>${inlineMd(lines[i].replace(/^\s*[-*]\s+/, ''))}</li>`;
+            i++;
+          }
+          html += ul + '</ul>';
+          continue;
+        }
+        // Ordered list
+        if (/^\s*\d+\.\s+/.test(line)) {
+          let ol = '<ol>';
+          while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+            ol += `<li>${inlineMd(lines[i].replace(/^\s*\d+\.\s+/, ''))}</li>`;
+            i++;
+          }
+          html += ol + '</ol>';
+          continue;
+        }
+        if (line.trim() === '') { i++; continue; }
+        const para = [];
+        while (i < lines.length && lines[i].trim() !== '' && !lines[i].startsWith('#') && !lines[i].startsWith('```') && !lines[i].startsWith('> ') && !/^\s*[-*]\s+/.test(lines[i]) && !/^\s*\d+\.\s+/.test(lines[i])) {
+          para.push(lines[i]);
+          i++;
+        }
+        html += `<p>${inlineMd(para.join(' '))}</p>`;
+      }
+      return html;
+    }
+
+    function renderHome() {
+      const cmd = 'curl -fsSL https://raw.githubusercontent.com/Karatells/dcms/main/deploy/dcms.sh | sudo bash';
+      const content = document.getElementById('content');
+      content.innerHTML = `
+        <section class="hero">
+          <div class="badges">
+            <span class="pill">Go 1.24 · Single Binary</span>
+            <span class="pill">MariaDB · 138 таблиц</span>
+            <span class="pill">Vanilla JS ES Modules</span>
+            <span class="pill">SSE + WebRTC</span>
+            <span class="pill">JS-плагины (Goja)</span>
+            <span class="pill">Android & Desktop</span>
+          </div>
+          <h1>DCMS Social Engine</h1>
+          <p>Современная модульная социальная сеть в одном бинарнике: мессенджер, звонки, сообщества с Bot API, клипы, онлайн-радио, мультиплеерные игры, система внешних JS-плагинов и техподдержка L1–L3.</p>
+          <div class="hero-acts">
+            <a class="btn primary" href="#01-architecture-and-core">📖 Читать документацию</a>
+            <a class="btn" href="#08-plugin-system">🧩 Написать JS-плагин</a>
+            <a class="btn" href="https://github.com/Karatells/dcms" target="_blank" rel="noopener">⭐ GitHub</a>
+          </div>
+        </section>
+
+        <section class="install-box">
+          <strong>🚀 Быстрая установка на Ubuntu / Debian (Nginx + MariaDB + systemd + автообновление):</strong>
+          <div class="install-cmd">
+            <code id="installCmd">${esc(cmd)}</code>
+            <button class="btn primary" id="copyInstall" type="button" style="padding:5px 11px;font-size:.8rem">Копировать</button>
+          </div>
+        </section>
+
+        <section class="feat-grid">
+          ${FEATURES.map(([ic, t, d]) => `<div class="feat"><div class="feat-ic">${ic}</div><h3>${t}</h3><p>${d}</p></div>`).join('')}
+        </section>
+
+        <div class="doc-card">
+          <h2 style="margin-top:0">📚 Разделы документации</h2>
+          <div class="feat-grid" style="margin-bottom:0">
+            ${DOCS.filter(d => d.file).map(d => `<a class="feat" href="#${d.id}" style="color:inherit;text-decoration:none"><h3>${d.title}</h3><p>Открыть раздел →</p></a>`).join('')}
+          </div>
+        </div>
+      `;
+      document.getElementById('copyInstall').onclick = async () => {
+        try { await navigator.clipboard.writeText(cmd); } catch {}
+        document.getElementById('copyInstall').textContent = 'Скопировано!';
+        setTimeout(() => { document.getElementById('copyInstall').textContent = 'Копировать'; }, 1800);
+      };
+    }
+
+    function renderNav(activeId, filter = '') {
+      const q = filter.trim().toLowerCase();
+      const nav = document.getElementById('navList');
+      nav.innerHTML = DOCS
+        .filter(d => !q || d.title.toLowerCase().includes(q) || d.id.toLowerCase().includes(q))
+        .map(d => `<a class="nav-link ${d.id === activeId ? 'active' : ''}" href="#${d.id}">${d.title}</a>`)
+        .join('');
+    }
+
+    async function loadRoute() {
+      const hash = (location.hash || '#home').replace(/^#/, '');
+      const idx = DOCS.findIndex(d => d.id === hash);
+      const doc = idx >= 0 ? DOCS[idx] : DOCS[0];
+      renderNav(doc.id, document.getElementById('navFilter').value);
+      toggleNav(false);
+      window.scrollTo(0, 0);
+
+      if (!doc.file) {
+        document.title = 'DCMS Social — Документация движка';
+        renderHome();
+        return;
+      }
+
+      const content = document.getElementById('content');
+      content.innerHTML = '<div class="doc-card">Загрузка раздела…</div>';
+      try {
+        const res = await fetch('./' + doc.file + '?v=' + Date.now());
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const md = await res.text();
+        document.title = doc.title + ' — DCMS Social Docs';
+        const prev = idx > 1 ? DOCS[idx - 1] : null;
+        const next = idx < DOCS.length - 1 ? DOCS[idx + 1] : null;
+        content.innerHTML = `
+          <article class="doc-card md">
+            ${renderMarkdown(md)}
+            <div class="doc-pager">
+              ${prev ? `<a class="btn" href="#${prev.id}">← ${prev.title}</a>` : '<span></span>'}
+              ${next ? `<a class="btn primary" href="#${next.id}">${next.title} →</a>` : ''}
+            </div>
+          </article>
+        `;
+        content.querySelectorAll('.copy-btn').forEach(btn => {
+          btn.onclick = async () => {
+            const code = btn.parentElement.querySelector('code').textContent;
+            try { await navigator.clipboard.writeText(code); } catch {}
+            btn.textContent = 'Скопировано!';
+            setTimeout(() => { btn.textContent = 'Копировать'; }, 1500);
+          };
+        });
+      } catch (e) {
+        content.innerHTML = `<div class="doc-card"><h2>Не удалось загрузить ${esc(doc.file)}</h2><p>${esc(e.message)}</p></div>`;
+      }
+    }
+
+    document.getElementById('navFilter').oninput = e => {
+      const cur = (location.hash || '#home').replace(/^#/, '');
+      renderNav(cur, e.target.value);
+    };
+    window.addEventListener('hashchange', loadRoute);
+    loadRoute();
+  </script>
+</body>
+</html>
