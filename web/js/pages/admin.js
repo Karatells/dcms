@@ -517,6 +517,7 @@ router.add('/admin/plugins', async ctx => {
   ctx.title('Плагины и расширения');
   const d = await api.get('/api/admin/plugins');
   const items = d.items || [];
+  const catalog = d.catalog || [];
 
   const fileIn = h('input.input', { type: 'file', accept: '.zip', style: 'max-width:300px' });
   const uploadBtn = ui.btn('Установить .zip', {
@@ -531,14 +532,26 @@ router.add('/admin/plugins', async ctx => {
     },
   });
 
-  const demoBtn = ui.btn('Установить демо-плагин', {
-    ic: 'zap',
-    onclick: async () => {
-      await api.post('/api/admin/plugins/install-demo');
-      ui.ok('Демо-плагин hello-board установлен и запущен! Обновите страницу (F5), чтобы загрузить его JS/меню.');
-      router.render();
-    },
-  });
+  const catalogBox = catalog.length ? h('div.card',
+    h('div.card-title', icon('zap', 17), 'Встроенный каталог плагинов (установка в 1 клик)'),
+    h('div.list', ...catalog.map(b => h('div.list-item',
+      h('div.main',
+        h('div.title', h('b', b.name || b.id), ' ', h('span.badge', 'v' + (b.version || '1.0.0')), b.installed ? h('span.badge.ok', 'Установлен') : null),
+        h('div.small.muted', b.description || '', ' · ID: ', b.id),
+      ),
+      h('div.row',
+        b.id !== 'hello-board' ? h('a.btn.sm.ghost', { href: '/api/admin/plugins/download-builtin/' + encodeURIComponent(b.id), download: '' }, icon('download', 14), h('span', '.zip')) : null,
+        ui.btn(b.installed ? 'Переустановить' : 'Установить и запустить', {
+          small: true, kind: b.installed ? '' : 'primary', ic: 'zap',
+          onclick: async () => {
+            await api.post('/api/admin/plugins/install-builtin/' + encodeURIComponent(b.id));
+            ui.ok(`Плагин «${b.name || b.id}» установлен и запущен! Перезагрузите страницу (F5), чтобы активировать его интерфейс и меню.`);
+            router.render();
+          },
+        }),
+      ),
+    ))),
+  ) : null;
 
   function openSettingsModal(p) {
     const specs = (p.manifest && p.manifest.settings) || [];
@@ -648,11 +661,12 @@ router.add('/admin/plugins', async ctx => {
 
   return [
     crumbs({ title: 'Плагины' }),
-    ui.pageHead('Плагины (внешние JS-модули)', demoBtn),
+    ui.pageHead('Плагины (внешние JS-модули)'),
     h('div.card.pad.stack',
       h('div.small.muted', 'Устанавливайте сторонние модули без перекомпиляции и перезапуска сервера. Папка на сервере: ', h('code.bb-mono', d.dir || '')),
       h('div.row', fileIn, uploadBtn),
     ),
+    catalogBox,
     ...cards,
   ];
 }, { auth: true, access: 'adm_set_sys' });

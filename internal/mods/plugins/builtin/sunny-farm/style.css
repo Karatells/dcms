@@ -1,0 +1,264 @@
+/* Стили онлайн-фермы «Солнечная Долина» (sunny-farm) */
+.sf-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sf-stage {
+  position: relative;
+  width: 100%;
+  height: min(72vh, 640px);
+  min-height: 440px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+  background: #0e8ec9;
+  user-select: none;
+  touch-action: none;
+}
+
+.sf-stage.sf-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  height: 100vh;
+  max-height: none;
+  border-radius: 0;
+  border: none;
+}
+
+.sf-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.sf-canvas:active {
+  cursor: grabbing;
+}
+
+/* Стеклянный HUD поверх Canvas */
+.sf-hud-top {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.sf-hud-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.sf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+
+.sf-pill-btn {
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.sf-pill-btn:hover {
+  background: rgba(30, 41, 59, 0.88);
+  border-color: rgba(253, 224, 71, 0.55);
+  transform: translateY(-1px);
+}
+.sf-pill-btn.active {
+  background: rgba(234, 179, 8, 0.9);
+  color: #0f172a;
+  border-color: #fef08a;
+}
+
+.sf-xp-bar {
+  width: 58px;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.sf-xp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #4ade80, #fde047);
+  border-radius: 99px;
+  transition: width 0.35s ease;
+}
+
+.sf-hud-bottom {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  pointer-events: none;
+}
+
+.sf-dock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.76);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  pointer-events: auto;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.sf-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+.sf-tool-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+.sf-tool-btn.active {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  border-color: #86efac;
+  color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.28);
+}
+.sf-tool-btn.gold {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  border-color: #fde68a;
+  color: #fff;
+}
+
+.sf-seed-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 66px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.07);
+  color: #f8fafc;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  flex-shrink: 0;
+}
+.sf-seed-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  transform: translateY(-1px);
+}
+.sf-seed-btn.active {
+  background: rgba(56, 189, 248, 0.28);
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+}
+.sf-seed-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.sf-seed-ico {
+  font-size: 18px;
+  line-height: 1.1;
+}
+.sf-seed-price {
+  font-size: 10.5px;
+  color: #fde047;
+  font-weight: 600;
+}
+
+.sf-actions-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sf-action-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+.sf-action-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.sf-action-ico {
+  font-size: 22px;
+  line-height: 1;
+}
+.sf-action-title {
+  font-weight: 700;
+  font-size: 13.5px;
+}
+.sf-action-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.sf-order-card {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-sunken);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .sf-stage {
+    height: min(68vh, 520px);
+    min-height: 380px;
+  }
+  .sf-actions-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sf-pill {
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+}

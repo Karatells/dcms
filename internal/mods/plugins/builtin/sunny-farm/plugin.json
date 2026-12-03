@@ -1,0 +1,21 @@
+{
+  "id": "sunny-farm",
+  "name": "Солнечная Долина — Онлайн-Ферма",
+  "version": "1.0.0",
+  "author": "DCMS Social",
+  "description": "Красивая 2.5D изометрическая онлайн-ферма с живой камерой, пролётами над долиной, сменой дня и погоды, 10 культурами, рынком, заказами и визитами к соседям.",
+  "permissions": ["store", "users", "sse"],
+  "sse_events": ["plg_farm_event"],
+  "menu": [
+    { "title": "Солнечная Ферма", "href": "/p/sunny-farm", "icon": "sun", "section": "games" }
+  ],
+  "admin_pages": [
+    { "title": "Солнечная Ферма", "href": "/admin/p/sunny-farm", "icon": "sun", "desc": "Статистика игроков, экономика и подарки фермерам" }
+  ],
+  "settings": [
+    { "key": "growth_speed", "label": "Множитель скорости роста", "type": "number", "default": 1, "help": "1 = стандарт, 2 = в два раза быстрее, 0.5 = медленнее" },
+    { "key": "reward_mult", "label": "Множитель дохода с урожая", "type": "number", "default": 1, "help": "Влияет на стоимость продажи урожая на рынке" },
+    { "key": "start_coins", "label": "Стартовые фермерские монеты", "type": "number", "default": 180 },
+    { "key": "exchange_coins", "label": "Курс обмена: ферм. монет за 10 баллов DCMS", "type": "number", "default": 500, "help": "Укажите 0, чтобы отключить обмен на баллы сайта" }
+  ]
+}
