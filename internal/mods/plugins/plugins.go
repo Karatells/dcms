@@ -492,7 +492,7 @@ func Register(a *core.App) {
 	}, core.Auth)
 
 	// Установить любой встроенный плагин из каталога в 1 клик
-	a.POST("/api/admin/plugins/install-builtin/{slug}", func(c *core.Ctx) error {
+	a.POST("/api/admin/plugins-builtin/{slug}/install", func(c *core.Ctx) error {
 		if err := needAdmin(c); err != nil {
 			return err
 		}
@@ -504,7 +504,7 @@ func Register(a *core.App) {
 	}, core.Auth)
 
 	// Скачать встроенный плагин как .zip архив
-	a.GET("/api/admin/plugins/download-builtin/{slug}", func(c *core.Ctx) error {
+	a.GET("/api/admin/plugins-builtin/{slug}/download", func(c *core.Ctx) error {
 		if err := needAdmin(c); err != nil {
 			return err
 		}
