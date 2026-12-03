@@ -540,11 +540,11 @@ router.add('/admin/plugins', async ctx => {
         h('div.small.muted', b.description || '', ' · ID: ', b.id),
       ),
       h('div.row',
-        b.id !== 'hello-board' ? h('a.btn.sm.ghost', { href: '/api/admin/plugins/download-builtin/' + encodeURIComponent(b.id), download: '' }, icon('download', 14), h('span', '.zip')) : null,
+        b.id !== 'hello-board' ? h('a.btn.sm.ghost', { href: '/api/admin/plugins-builtin/' + encodeURIComponent(b.id) + '/download', download: '' }, icon('download', 14), h('span', '.zip')) : null,
         ui.btn(b.installed ? 'Переустановить' : 'Установить и запустить', {
           small: true, kind: b.installed ? '' : 'primary', ic: 'zap',
           onclick: async () => {
-            await api.post('/api/admin/plugins/install-builtin/' + encodeURIComponent(b.id));
+            await api.post('/api/admin/plugins-builtin/' + encodeURIComponent(b.id) + '/install');
             ui.ok(`Плагин «${b.name || b.id}» установлен и запущен! Перезагрузите страницу (F5), чтобы активировать его интерфейс и меню.`);
             router.render();
           },
