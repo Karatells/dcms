@@ -383,7 +383,7 @@ func Register(a *core.App) {
 			})
 		}
 		sort.Slice(out, func(i, j int) bool { return out[i]["id"].(string) < out[j]["id"].(string) })
-		return c.JSON(map[string]any{"items": out, "dir": mgr.dir})
+		return c.JSON(map[string]any{"items": out, "catalog": listBuiltins(mgr), "dir": mgr.dir})
 	}, core.Auth)
 
 	// Включить / выключить плагин на лету
@@ -480,7 +480,7 @@ func Register(a *core.App) {
 		return c.JSON(map[string]any{"ok": true, "id": slug})
 	}, core.Auth)
 
-	// Установить встроенный демо-плагин в 1 клик
+	// Установить встроенный демо-плагин в 1 клик (совместимость)
 	a.POST("/api/admin/plugins/install-demo", func(c *core.Ctx) error {
 		if err := needAdmin(c); err != nil {
 			return err
@@ -489,6 +489,34 @@ func Register(a *core.App) {
 			return core.ErrBad(err.Error())
 		}
 		return c.JSON(map[string]any{"ok": true, "id": "hello-board"})
+	}, core.Auth)
+
+	// Установить любой встроенный плагин из каталога в 1 клик
+	a.POST("/api/admin/plugins/install-builtin/{slug}", func(c *core.Ctx) error {
+		if err := needAdmin(c); err != nil {
+			return err
+		}
+		slug := c.Path("slug")
+		if err := installBuiltin(mgr, slug); err != nil {
+			return core.ErrBad(err.Error())
+		}
+		return c.JSON(map[string]any{"ok": true, "id": slug})
+	}, core.Auth)
+
+	// Скачать встроенный плагин как .zip архив
+	a.GET("/api/admin/plugins/download-builtin/{slug}", func(c *core.Ctx) error {
+		if err := needAdmin(c); err != nil {
+			return err
+		}
+		slug := c.Path("slug")
+		raw, err := zipBuiltin(slug)
+		if err != nil {
+			return core.ErrNotFound(err.Error())
+		}
+		c.W.Header().Set("Content-Type", "application/zip")
+		c.W.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.zip"`, slug))
+		_, _ = c.W.Write(raw)
+		return nil
 	}, core.Auth)
 
 	// Удалить плагин полностью

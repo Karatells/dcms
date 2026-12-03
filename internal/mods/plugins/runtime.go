@@ -202,12 +202,32 @@ func bootPlugin(m *manager, slug string, mf Manifest) (*loadedPlugin, error) {
 		}
 		return out
 	})
+	_ = storeObj.Set("count", func(col string) int {
+		if !lp.hasPerm("store") {
+			panic(vm.NewTypeError("нет права 'store' в plugin.json"))
+		}
+		return len(dataT.By("pcol", store.Key(slug, col)))
+	})
 	_ = dcmsObj.Set("store", storeObj)
 
 	// dcms.users
 	usersObj := vm.NewObject()
 	_ = usersObj.Set("ref", func(uid int64) model.UserRef {
 		return m.app.Ref(uid)
+	})
+	_ = usersObj.Set("get", func(uid int64) map[string]any {
+		u, ok := m.app.T.Users.Get(uid)
+		if !ok {
+			return nil
+		}
+		return map[string]any{
+			"id":     u.ID,
+			"nick":   u.Nick,
+			"level":  u.Level,
+			"balls":  u.Balls,
+			"money":  u.Money,
+			"is_vip": u.VIPUntil > core.Now(),
+		}
 	})
 	_ = usersObj.Set("addBalls", func(uid, delta int64) bool {
 		if !lp.hasPerm("users") {
