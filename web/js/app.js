@@ -182,6 +182,7 @@ async function drawSide() {
 
   // 3. Игры и сервисы — компактно + единый каталог «Все сервисы»
   const srvNav = h('nav.nav', h('div.nav-title', 'Игры и сервисы'),
+    mk('/contests', 'award', 'Конкурсы'),
     mk('/arena', 'zap', 'Онлайн-Арена'),
     mk('/pixel', 'grid', 'Пиксель-Баттл'),
     mk('/pet', 'heart', 'Тамагочи'),

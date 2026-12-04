@@ -57,6 +57,11 @@ func logTx(uid, peerID int64, kind string, amount int64, currency, title, note s
 	})
 }
 
+// RecordTx записывает финансовую операцию в историю DCMS Банка из других модулей.
+func RecordTx(uid, peerID int64, kind string, amount int64, currency, title, note string) {
+	logTx(uid, peerID, kind, amount, currency, title, note)
+}
+
 func i(n int64) string { return store.I(n) }
 
 func init() {
