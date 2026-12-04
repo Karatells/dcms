@@ -212,6 +212,7 @@ router.add('/services', async ctx => {
         { title: 'Тамагочи', href: '/pet', icon: 'heart', desc: 'Виртуальный питомец, уход и одежда' },
         { title: 'Мини-игры и дуэли', href: '/games', icon: 'dice', desc: 'Игры и PvP-дуэли на баллы' },
         ...(u ? [{ title: 'Задания и бонусы', href: '/quests', icon: 'award', desc: 'Ежедневные квесты и серии входов' }] : []),
+        { title: 'Конкурсы и Розыгрыши', href: '/contests', icon: 'award', desc: 'Конкурсы работ с голосованием и честные розыгрыши с онлайн-рулеткой' },
         { title: 'Онлайн-Радио', href: '/radio', icon: 'rss', desc: 'Живой MP3-эфир для сайта и VLC' },
         { title: 'Музыка', href: '/music', icon: 'music', desc: 'Аудиотека и плейлисты' },
       ],

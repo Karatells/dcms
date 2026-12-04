@@ -144,6 +144,77 @@ var (
 
 func i(n int64) string { return store.I(n) }
 
+// GroupBrief — краткая публичная карточка сообщества для внешних модулей (например, спонсоров в конкурсах).
+type GroupBrief struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	Avatar  string `json:"avatar"`
+	Members int    `json:"members"`
+}
+
+// IsMember проверяет, состоит ли пользователь uid в сообществе gid.
+func IsMember(gid, uid int64) bool {
+	if membersT == nil || gid <= 0 || uid <= 0 {
+		return false
+	}
+	_, ok := membersT.OneBy("pair", store.Key(gid, uid))
+	return ok
+}
+
+// GetBrief возвращает краткую информацию о сообществе по ID.
+func GetBrief(gid int64) (GroupBrief, bool) {
+	if groupsT == nil || gid <= 0 {
+		return GroupBrief{}, false
+	}
+	g, ok := groupsT.Get(gid)
+	if !ok || g.Blocked {
+		return GroupBrief{}, false
+	}
+	av := ""
+	if g.AvatarExt != "" {
+		av = fmt.Sprintf("/api/groups/%d/avatar?v=%d", g.ID, g.Time)
+	}
+	return GroupBrief{
+		ID:      g.ID,
+		Name:    g.Name,
+		Avatar:  av,
+		Members: membersT.CountBy("group", i(g.ID)),
+	}, true
+}
+
+// SearchPublic ищет открытые незаблокированные сообщества по названию.
+func SearchPublic(q string, limit int) []GroupBrief {
+	if groupsT == nil {
+		return nil
+	}
+	ql := strings.ToLower(strings.TrimSpace(q))
+	all := groupsT.All()
+	var out []GroupBrief
+	for _, g := range all {
+		if g.Blocked {
+			continue
+		}
+		if ql != "" && !strings.Contains(strings.ToLower(g.Name), ql) && i(g.ID) != ql {
+			continue
+		}
+		av := ""
+		if g.AvatarExt != "" {
+			av = fmt.Sprintf("/api/groups/%d/avatar?v=%d", g.ID, g.Time)
+		}
+		out = append(out, GroupBrief{
+			ID:      g.ID,
+			Name:    g.Name,
+			Avatar:  av,
+			Members: membersT.CountBy("group", i(g.ID)),
+		})
+	}
+	sort.Slice(out, func(x, y int) bool { return out[x].Members > out[y].Members })
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out
+}
+
 func memberOf(gid, uid int64) (GroupMember, bool) {
 	if uid == 0 {
 		return GroupMember{}, false

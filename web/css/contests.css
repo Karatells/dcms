@@ -1,0 +1,274 @@
+/* Модуль «Конкурсы и Розыгрыши» */
+.ct-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.ct-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  text-decoration: none;
+  color: var(--text);
+}
+.ct-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.14);
+}
+
+.ct-cover {
+  position: relative;
+  height: 132px;
+  background: linear-gradient(135deg, #4f46e5, #0ea5e9);
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 12px;
+  color: #fff;
+}
+.ct-cover.giveaway {
+  background-image: linear-gradient(135deg, #7c3aed, #ec4899 60%, #f59e0b);
+}
+.ct-cover.vote {
+  background-image: linear-gradient(135deg, #0284c7, #2563eb 60%, #4f46e5);
+}
+.ct-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.22), rgba(15, 23, 42, 0.68));
+  pointer-events: none;
+}
+.ct-cover > * {
+  position: relative;
+  z-index: 1;
+}
+
+.ct-prize-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fde047;
+  font-weight: 700;
+  font-size: 13px;
+  width: fit-content;
+}
+
+.ct-card-body {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.ct-timer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* Герой-блок на странице конкурса */
+.ct-hero {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  padding: 20px;
+  color: #fff;
+  background: linear-gradient(135deg, #4f46e5, #0ea5e9);
+  background-size: cover;
+  background-position: center;
+  border: 1px solid var(--border);
+}
+.ct-hero.giveaway {
+  background-image: linear-gradient(135deg, #6d28d9, #db2777 58%, #f59e0b);
+}
+.ct-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.35), rgba(15, 23, 42, 0.8));
+  pointer-events: none;
+}
+.ct-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.ct-countdown-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.68);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #fde047;
+}
+
+/* Онлайн-рулетка */
+.ct-roulette-box {
+  position: relative;
+  border-radius: 16px;
+  padding: 16px;
+  background: radial-gradient(circle at top, rgba(99, 102, 241, 0.18), var(--bg-card));
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.ct-roulette-viewport {
+  position: relative;
+  width: 100%;
+  height: 128px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--bg-sunken);
+  border: 2px solid var(--border-s);
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.28);
+}
+
+.ct-roulette-pointer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 3px;
+  transform: translateX(-50%);
+  background: #facc15;
+  box-shadow: 0 0 12px #facc15;
+  z-index: 5;
+  pointer-events: none;
+}
+.ct-roulette-pointer::before,
+.ct-roulette-pointer::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+}
+.ct-roulette-pointer::before {
+  top: 0;
+  border-top: 10px solid #facc15;
+}
+.ct-roulette-pointer::after {
+  bottom: 0;
+  border-bottom: 10px solid #facc15;
+}
+
+.ct-roulette-track {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  gap: 8px;
+  padding: 0 8px;
+  will-change: transform;
+}
+
+.ct-r-slot {
+  flex: 0 0 96px;
+  height: 100px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px;
+  text-align: center;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+.ct-r-slot.winner {
+  border-color: #facc15;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.4), 0 0 18px rgba(250, 204, 21, 0.35);
+  background: linear-gradient(180deg, rgba(250, 204, 21, 0.18), var(--bg-card));
+}
+.ct-r-nick {
+  font-size: 11px;
+  font-weight: 600;
+  max-width: 86px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Галерея работ (admin_vote) */
+.ct-works-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 14px;
+}
+
+.ct-work-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+}
+.ct-work-card.win {
+  border-color: #facc15;
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.45);
+}
+
+.ct-work-img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  cursor: pointer;
+  background: var(--bg-sunken);
+  display: block;
+}
+
+.ct-work-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.ct-sponsor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.ct-confetti {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+@media (max-width: 640px) {
+  .ct-grid, .ct-works-grid {
+    grid-template-columns: 1fr;
+  }
+}
