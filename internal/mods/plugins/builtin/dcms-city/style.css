@@ -159,17 +159,29 @@
   justify-content: center;
 }
 .dc-joy-ring {
-  width: 106px;
-  height: 106px;
+  position: relative;
+  width: 112px;
+  height: 112px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.18), rgba(15, 23, 42, 0.45));
-  border: 2px solid rgba(56, 189, 248, 0.65);
-  box-shadow: 0 0 22px rgba(14, 165, 233, 0.35), inset 0 0 16px rgba(56, 189, 248, 0.25);
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.22), rgba(15, 23, 42, 0.48));
+  border: 2px solid rgba(168, 85, 247, 0.65);
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.45), inset 0 0 18px rgba(192, 132, 252, 0.32);
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
 }
+.dc-joy-arr {
+  position: absolute;
+  font-size: 11px;
+  color: rgba(244, 184, 255, 0.85);
+  text-shadow: 0 0 8px rgba(192, 132, 252, 0.85);
+  pointer-events: none;
+}
+.dc-joy-arr.up { top: 7px; left: 50%; transform: translateX(-50%); }
+.dc-joy-arr.dn { bottom: 7px; left: 50%; transform: translateX(-50%); }
+.dc-joy-arr.lt { left: 9px; top: 50%; transform: translateY(-50%); }
+.dc-joy-arr.rt { right: 9px; top: 50%; transform: translateY(-50%); }
 .dc-joy-knob {
   width: 48px;
   height: 48px;

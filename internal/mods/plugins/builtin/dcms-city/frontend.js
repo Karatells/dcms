@@ -90,9 +90,15 @@ router.add('/p/dcms-city', async ctx => {
     },
   }, h('span', '💬'), chatIn, h('button.dc-btn.primary', { type: 'submit' }, 'Сказать'));
 
-  // ── Сверхплавный нативный touch-джойстик (НЕ сбрасывается и учитывает поворот экрана!)
+  // ── Сверхплавный нативный touch-джойстик с 4 стрелочками направлений (как в image_0.png!)
   const joyKnob = h('div.dc-joy-knob');
-  const joyRing = h('div.dc-joy-ring', joyKnob);
+  const joyRing = h('div.dc-joy-ring',
+    h('span.dc-joy-arr.up', '▲'),
+    h('span.dc-joy-arr.dn', '▼'),
+    h('span.dc-joy-arr.lt', '◄'),
+    h('span.dc-joy-arr.rt', '►'),
+    joyKnob,
+  );
   const joyZone = h('div.dc-joy-zone', joyRing);
   let activeTouchId = null;
   let mouseJoyDown = false;
