@@ -901,6 +901,31 @@ export const events = {
   restart: reconnect,
 };
 
+// Реестр виджетов внешних JS-плагинов (слоты: 'home', 'profile')
+const _widgetMap = new Map();
+export const pluginWidgets = {
+  register(slot, fn) {
+    if (!slot || typeof fn !== 'function') return;
+    if (!_widgetMap.has(slot)) _widgetMap.set(slot, []);
+    _widgetMap.get(slot).push(fn);
+  },
+  async render(slot, ctx = {}) {
+    const fns = _widgetMap.get(slot) || [];
+    if (!fns.length) return [];
+    const out = [];
+    for (const fn of fns) {
+      try {
+        const res = await fn(ctx);
+        if (Array.isArray(res)) res.forEach(n => n && out.push(n));
+        else if (res) out.push(res);
+      } catch (e) {
+        console.warn('[pluginWidget/' + slot + ']', e);
+      }
+    }
+    return out;
+  },
+};
+
 // ───────────────────────────────────────────── misc
 export async function refreshMe() {
   const r = await api.get('/api/me', null, { silent: true });

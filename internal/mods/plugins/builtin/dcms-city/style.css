@@ -1,0 +1,167 @@
+/* Стили плагина «Город DCMS» (dcms-city) */
+.dc-stage {
+  position: relative;
+  width: 100%;
+  height: min(74vh, 650px);
+  min-height: 440px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+  background: #0f2942;
+  user-select: none;
+  touch-action: none;
+}
+.dc-stage.dc-full {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  height: 100vh;
+  max-height: none;
+  border-radius: 0;
+  border: none;
+}
+.dc-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.dc-hud-top {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.dc-hud-grp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+.dc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.76);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.dc-pill-btn {
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.dc-pill-btn:hover {
+  background: rgba(30, 41, 59, 0.92);
+  border-color: rgba(56, 189, 248, 0.7);
+}
+.dc-pill-btn.active {
+  background: #eab308;
+  color: #0f172a;
+  border-color: #fef08a;
+}
+
+.dc-hud-bottom {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  pointer-events: none;
+}
+.dc-dock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 13px;
+  background: rgba(15, 23, 42, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  pointer-events: auto;
+  overflow-x: auto;
+}
+.dc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dc-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+.dc-btn.primary {
+  background: linear-gradient(135deg, #2563eb, #0ea5e9);
+  border-color: #7dd3fc;
+}
+
+.dc-chat-in {
+  flex: 1;
+  min-width: 140px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 9px;
+  padding: 6px 10px;
+  color: #fff;
+  font-size: 13px;
+  outline: none;
+}
+.dc-chat-in::placeholder {
+  color: rgba(226, 232, 240, 0.65);
+}
+
+.dc-box {
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-sunken);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dc-widget-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(14, 165, 233, 0.08));
+}
+
+@media (max-width: 680px) {
+  .dc-stage {
+    height: min(68vh, 520px);
+    min-height: 380px;
+  }
+  .dc-pill {
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+}

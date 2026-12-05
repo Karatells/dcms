@@ -1,0 +1,24 @@
+{
+  "id": "dcms-city",
+  "name": "Город DCMS — Онлайн-Мегаполис",
+  "version": "1.0.0",
+  "author": "DCMS Social",
+  "description": "Живой 2.5D изометрический онлайн-город: гуляй по улицам вместе с другими игроками, строй карьеру, прокачивай навыки, покупай участки, открывай бизнесы, ходи в гости к соседям и покупай транспорт.",
+  "permissions": ["store", "users", "sse", "hooks"],
+  "sse_events": ["plg_city_move", "plg_city_chat", "plg_city_event"],
+  "menu": [
+    { "title": "Город DCMS", "href": "/p/dcms-city", "icon": "map", "section": "games" }
+  ],
+  "admin_pages": [
+    { "title": "Город DCMS", "href": "/admin/p/dcms-city", "icon": "map", "desc": "Экономика мегаполиса, жители, участки и гранты" }
+  ],
+  "widgets": [
+    { "id": "city-home", "slot": "home", "title": "Город DCMS" },
+    { "id": "city-profile", "slot": "profile", "title": "Житель Города DCMS" }
+  ],
+  "settings": [
+    { "key": "start_cash", "label": "Стартовый капитал жителя (DC)", "type": "number", "default": 400 },
+    { "key": "salary_mult", "label": "Множитель зарплат и дохода бизнесов", "type": "number", "default": 1 },
+    { "key": "exchange_dc", "label": "Курс обмена: DC за 10 баллов сайта (0 = выкл)", "type": "number", "default": 1000 }
+  ]
+}

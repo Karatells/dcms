@@ -206,6 +206,7 @@ func (a *App) Notify(avtor, to int64, typ string, objectID int64, komm bool) boo
 	}
 	a.T.Notifications.Insert(&model.Notification{IDUser: to, Time: Now(), IDObject: objectID, Type: typ, Avtor: avtor})
 	a.Hub.ToUser(to, "notify", map[string]any{"type": typ, "from": a.Ref(avtor)})
+	a.Emit("notify", map[string]any{"from": avtor, "to": to, "type": typ, "object_id": objectID})
 	return true
 }
 

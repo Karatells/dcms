@@ -52,7 +52,14 @@ type Manifest struct {
 	SSEEvents   []string        `json:"sse_events"`
 	Menu        []MenuEntry     `json:"menu"`
 	AdminPages  []AdminPageSpec `json:"admin_pages"`
+	Widgets     []WidgetSpec    `json:"widgets"`
 	Settings    []SettingSpec   `json:"settings"`
+}
+
+type WidgetSpec struct {
+	ID    string `json:"id"`
+	Slot  string `json:"slot"` // home | profile
+	Title string `json:"title"`
 }
 
 type MenuEntry struct {
@@ -268,6 +275,7 @@ func Register(a *core.App) {
 				"has_css":      hasFile(filepath.Join(dir, "style.css")),
 				"menu":         lp.manifest.Menu,
 				"admin_pages":  lp.manifest.AdminPages,
+				"widgets":      lp.manifest.Widgets,
 				"sse_events":   lp.manifest.SSEEvents,
 				"config":       mgr.getConfigMap(s, lp.manifest),
 			})

@@ -42,6 +42,9 @@ type App struct {
 	loaded       bool
 	profileStats []func(a *App, viewer, target *model.User) []ProfileItem
 	describers   map[string]func(int64) (Desc, bool)
+	hookMu       sync.RWMutex
+	hookSeq      int64
+	hooks        map[string]map[int64]func(map[string]any)
 }
 
 type counter struct {
@@ -94,6 +97,51 @@ func (a *App) UploadDir(parts ...string) string {
 
 // OnUserDelete регистрирует очистку данных модуля при удалении пользователя.
 func (a *App) OnUserDelete(fn func(uid int64)) { a.onDelete = append(a.onDelete, fn) }
+
+// Hook подписывает обработчик на внутреннее событие движка (login, notify, like, ...).
+// Возвращает функцию отписки (используется плагинами при выключении/перезагрузке).
+func (a *App) Hook(event string, fn func(map[string]any)) func() {
+	a.hookMu.Lock()
+	if a.hooks == nil {
+		a.hooks = map[string]map[int64]func(map[string]any){}
+	}
+	a.hookSeq++
+	id := a.hookSeq
+	if a.hooks[event] == nil {
+		a.hooks[event] = map[int64]func(map[string]any){}
+	}
+	a.hooks[event][id] = fn
+	a.hookMu.Unlock()
+	return func() {
+		a.hookMu.Lock()
+		if m := a.hooks[event]; m != nil {
+			delete(m, id)
+		}
+		a.hookMu.Unlock()
+	}
+}
+
+// Emit асинхронно уведомляет всех подписчиков о событии движка.
+func (a *App) Emit(event string, data map[string]any) {
+	a.hookMu.RLock()
+	m := a.hooks[event]
+	if len(m) == 0 {
+		a.hookMu.RUnlock()
+		return
+	}
+	fns := make([]func(map[string]any), 0, len(m))
+	for _, fn := range m {
+		fns = append(fns, fn)
+	}
+	a.hookMu.RUnlock()
+	for _, fn := range fns {
+		f := fn
+		go func() {
+			defer func() { _ = recover() }()
+			f(data)
+		}()
+	}
+}
 
 // Counter регистрирует счётчик пункта меню/раздела (например "forum" → "12/3"). Значение отдаётся в /api/menu.
 func (a *App) Counter(key string, fn func(a *App, u *model.User) string) {

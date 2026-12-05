@@ -81,12 +81,19 @@ func listBuiltins(m *manager) []builtinEntry {
 		})
 	}
 	sort.Slice(out, func(i, j int) bool {
-		// Игровой плагин sunny-farm показываем первым
-		if out[i].ID == "sunny-farm" {
-			return true
+		// Новые игровые плагины показываем первыми
+		rank := func(id string) int {
+			switch id {
+			case "dcms-city":
+				return 0
+			case "sunny-farm":
+				return 1
+			default:
+				return 2
+			}
 		}
-		if out[j].ID == "sunny-farm" {
-			return false
+		if rank(out[i].ID) != rank(out[j].ID) {
+			return rank(out[i].ID) < rank(out[j].ID)
 		}
 		return out[i].ID < out[j].ID
 	})
