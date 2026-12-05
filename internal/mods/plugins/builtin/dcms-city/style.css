@@ -1,14 +1,14 @@
-/* Стили плагина «Город DCMS» v3.0 (нативный джойстик, принудительный альбомный режим, интерьеры) */
+/* Стили плагина «Город DCMS» v3.1 — Glossy Glassmorphism UI + Светящийся джойстик + Альбомный режим */
 .dc-stage {
   position: relative;
   width: 100%;
   height: min(76vh, 660px);
   min-height: 440px;
-  border-radius: 16px;
+  border-radius: 18px;
   overflow: hidden;
   border: 1px solid var(--border);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
-  background: #09699c;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34);
+  background: #0284c7;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -25,7 +25,6 @@
   border-radius: 0;
   border: none;
 }
-/* Принудительная альбомная ориентация для телефонов (работает даже на iOS Safari!) */
 .dc-stage.dc-rot-landscape {
   position: fixed !important;
   top: 50% !important;
@@ -48,16 +47,17 @@
   touch-action: none;
 }
 
+/* Верхний глянцевый Glassmorphism HUD */
 .dc-hud-top {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  right: 8px;
+  top: 10px;
+  left: 10px;
+  right: 10px;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 6px;
+  gap: 8px;
   pointer-events: none;
   z-index: 5;
 }
@@ -65,39 +65,60 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   pointer-events: auto;
 }
 .dc-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px 9px;
+  gap: 5px;
+  padding: 6px 11px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.8);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.82), rgba(15, 23, 42, 0.88));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28);
   color: #f8fafc;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 700;
   line-height: 1.1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
-.dc-pill-btn { cursor: pointer; }
-.dc-pill-btn:hover { background: rgba(30, 41, 59, 0.94); border-color: rgba(56, 189, 248, 0.75); }
-.dc-pill-btn.active { background: #eab308; color: #0f172a; border-color: #fef08a; }
+.dc-pill-btn {
+  cursor: pointer;
+  min-width: 34px;
+  height: 34px;
+  justify-content: center;
+  padding: 0 10px;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.dc-pill-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(56, 189, 248, 0.85);
+  box-shadow: 0 6px 20px rgba(14, 165, 233, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.dc-pill-btn.active {
+  background: linear-gradient(180deg, #fde047, #eab308);
+  color: #0f172a;
+  border-color: #fef9c3;
+  text-shadow: none;
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.55);
+}
 
 .dc-mission-bar {
   position: absolute;
-  top: 48px;
-  left: 8px;
-  max-width: min(330px, calc(100% - 115px));
-  padding: 6px 10px;
-  border-radius: 11px;
-  background: rgba(15, 23, 42, 0.86);
-  border: 1px solid rgba(250, 204, 21, 0.55);
+  top: 54px;
+  left: 10px;
+  max-width: min(340px, calc(100% - 135px));
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.86), rgba(15, 23, 42, 0.92));
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.2);
   color: #f8fafc;
-  font-size: 11.5px;
+  font-size: 12px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -106,28 +127,29 @@
 
 .dc-terra-bar {
   position: absolute;
-  top: 48px;
+  top: 54px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-wrap: nowrap;
-  gap: 4px;
-  padding: 5px 7px;
-  border-radius: 12px;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 14px;
   background: rgba(15, 23, 42, 0.9);
+  backdrop-filter: blur(12px);
   border: 1px solid rgba(250, 204, 21, 0.65);
   max-width: calc(100% - 16px);
   overflow-x: auto;
   z-index: 8;
 }
 
-/* Нативный сенсорный джойстик с большой зоной захвата */
+/* Светящийся полупрозрачный синий виртуальный джойстик */
 .dc-joy-zone {
   position: absolute;
-  left: 8px;
+  left: 10px;
   bottom: 58px;
-  width: 136px;
-  height: 136px;
+  width: 138px;
+  height: 138px;
   border-radius: 50%;
   touch-action: none;
   -webkit-touch-callout: none;
@@ -137,63 +159,70 @@
   justify-content: center;
 }
 .dc-joy-ring {
-  width: 104px;
-  height: 104px;
+  width: 106px;
+  height: 106px;
   border-radius: 50%;
-  background: rgba(15, 23, 42, 0.42);
-  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.18), rgba(15, 23, 42, 0.45));
+  border: 2px solid rgba(56, 189, 248, 0.65);
+  box-shadow: 0 0 22px rgba(14, 165, 233, 0.35), inset 0 0 16px rgba(56, 189, 248, 0.25);
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
 }
 .dc-joy-knob {
-  width: 46px;
-  height: 46px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
-  border: 2px solid #e0f2fe;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  background: radial-gradient(circle at 32% 28%, #bae6fd, #0ea5e9 55%, #0369a1);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 6px 18px rgba(2, 132, 199, 0.65), inset 0 2px 4px rgba(255, 255, 255, 0.65);
   pointer-events: none;
   will-change: transform;
 }
 
+/* Сочная объёмная зелёная кнопка действия с эффектом свечения */
 .dc-act-fab {
   position: absolute;
   right: 14px;
   bottom: 66px;
-  padding: 12px 16px;
+  padding: 12px 18px;
   border-radius: 999px;
-  border: 2px solid #fef08a;
-  background: linear-gradient(135deg, #22c55e, #16a34a);
-  color: #fff;
-  font-size: 13px;
+  border: 2px solid #bbf7d0;
+  background: linear-gradient(180deg, #4ade80, #22c55e 45%, #15803d);
+  color: #ffffff;
+  font-size: 13.5px;
   font-weight: 800;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 28px rgba(34, 197, 94, 0.58), inset 0 2px 2px rgba(255, 255, 255, 0.48);
   cursor: pointer;
   z-index: 9;
+  transition: transform 0.12s ease;
 }
+.dc-act-fab:active { transform: scale(0.95); }
 
 .dc-hud-bottom {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   pointer-events: none;
   z-index: 6;
 }
 .dc-dock {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 7px;
-  border-radius: 12px;
-  background: rgba(15, 23, 42, 0.82);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.82), rgba(15, 23, 42, 0.9));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22);
   pointer-events: auto;
   overflow-x: auto;
   scrollbar-width: none;
@@ -203,30 +232,31 @@
 .dc-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 6px 10px;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.08);
+  gap: 5px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.1);
   color: #f8fafc;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
   flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
-.dc-btn:hover { background: rgba(255, 255, 255, 0.18); }
-.dc-btn.primary { background: linear-gradient(135deg, #2563eb, #0ea5e9); border-color: #7dd3fc; }
-.dc-btn.gold { background: linear-gradient(135deg, #f59e0b, #d97706); border-color: #fde68a; }
-.dc-btn.danger { background: linear-gradient(135deg, #dc2626, #b91c1c); border-color: #fca5a5; }
+.dc-btn:hover { background: rgba(255, 255, 255, 0.2); }
+.dc-btn.primary { background: linear-gradient(180deg, #38bdf8, #0284c7); border-color: #bae6fd; box-shadow: 0 4px 14px rgba(14, 165, 233, 0.4); }
+.dc-btn.gold { background: linear-gradient(180deg, #fbbf24, #d97706); border-color: #fef08a; }
+.dc-btn.danger { background: linear-gradient(180deg, #ef4444, #b91c1c); border-color: #fecaca; }
 
 .dc-chat-in {
   flex: 1;
   min-width: 120px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 9px;
-  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  padding: 6px 11px;
   color: #fff;
   font-size: 13px;
   outline: none;
@@ -254,5 +284,6 @@
 
 @media (max-width: 680px) {
   .dc-stage { height: min(74dvh, 560px); min-height: 400px; }
-  .dc-pill { padding: 4px 7px; font-size: 11px; }
+  .dc-pill { padding: 4px 8px; font-size: 11.5px; }
+  .dc-pill-btn { min-width: 30px; height: 30px; padding: 0 7px; }
 }
