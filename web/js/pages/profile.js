@@ -120,6 +120,11 @@ router.add('/id:id', async ctx => {
     // разделы
     if (d.items && d.items.length) out.push(h('div.grid-links', d.items.map(it => h('a.ptile', { href: it.link }, icon(it.icon || 'folder', 22), h('div.t', it.title), h('div.c', fmt.num(it.count))))));
 
+    // виджеты плагинов в профиле
+    const { pluginWidgets } = await import('../core.js');
+    const pWidgets = await pluginWidgets.render('profile', { user: u, data: d });
+    if (pWidgets.length) out.push(...pWidgets);
+
     // оценка анкеты
     out.push(ratingBox(d, render));
 

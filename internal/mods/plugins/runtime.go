@@ -2,9 +2,11 @@ package plugins
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -25,18 +27,27 @@ type pluginRoute struct {
 	handler goja.Callable
 }
 
+type memEntry struct {
+	val    any
+	expAt  int64 // unix sec; 0 = бессрочно
+}
+
 type loadedPlugin struct {
 	mgr      *manager
 	slug     string
 	manifest Manifest
 	perms    map[string]bool
 
-	mu     sync.Mutex
-	vm     *goja.Runtime
-	routes []pluginRoute
-	logs   []string
-	stopCh chan struct{}
+	mu      sync.Mutex
+	vm      *goja.Runtime
+	routes  []pluginRoute
+	logs    []string
+	stopCh  chan struct{}
 	stopped bool
+	unhooks []func()
+
+	memMu sync.RWMutex
+	mem   map[string]memEntry
 }
 
 func (p *loadedPlugin) addLog(msg string) {
@@ -60,6 +71,10 @@ func (p *loadedPlugin) stop() {
 	if !p.stopped {
 		p.stopped = true
 		close(p.stopCh)
+		for _, fn := range p.unhooks {
+			fn()
+		}
+		p.unhooks = nil
 	}
 	p.mu.Unlock()
 }
@@ -79,6 +94,7 @@ func bootPlugin(m *manager, slug string, mf Manifest) (*loadedPlugin, error) {
 		manifest: mf,
 		perms:    perms,
 		stopCh:   make(chan struct{}),
+		mem:      map[string]memEntry{},
 	}
 
 	backendPath := filepath.Join(m.pluginDir(slug), "backend.js")
@@ -324,6 +340,156 @@ func bootPlugin(m *manager, slug string, mf Manifest) (*loadedPlugin, error) {
 		return goja.Undefined()
 	})
 
+	// dcms.mem — быстрый in-memory кеш с TTL (без нагрузки на БД; для онлайна, координат, временных комнат)
+	memObj := vm.NewObject()
+	_ = memObj.Set("get", func(key string) any {
+		now := core.Now()
+		lp.memMu.RLock()
+		e, ok := lp.mem[key]
+		lp.memMu.RUnlock()
+		if !ok {
+			return nil
+		}
+		if e.expAt > 0 && e.expAt <= now {
+			lp.memMu.Lock()
+			delete(lp.mem, key)
+			lp.memMu.Unlock()
+			return nil
+		}
+		return e.val
+	})
+	_ = memObj.Set("set", func(call goja.FunctionCall) goja.Value {
+		if len(call.Arguments) < 2 {
+			return vm.ToValue(false)
+		}
+		key := call.Argument(0).String()
+		val := call.Argument(1).Export()
+		var exp int64
+		if len(call.Arguments) >= 3 {
+			ttl := call.Argument(2).ToInteger()
+			if ttl > 0 {
+				exp = core.Now() + ttl
+			}
+		}
+		lp.memMu.Lock()
+		if len(lp.mem) > 5000 {
+			// Лёгкая зачистка просроченных записей
+			now := core.Now()
+			for k, v := range lp.mem {
+				if v.expAt > 0 && v.expAt <= now {
+					delete(lp.mem, k)
+				}
+			}
+		}
+		lp.mem[key] = memEntry{val: val, expAt: exp}
+		lp.memMu.Unlock()
+		return vm.ToValue(true)
+	})
+	_ = memObj.Set("del", func(key string) bool {
+		lp.memMu.Lock()
+		_, existed := lp.mem[key]
+		delete(lp.mem, key)
+		lp.memMu.Unlock()
+		return existed
+	})
+	_ = memObj.Set("all", func(prefix string) []map[string]any {
+		now := core.Now()
+		lp.memMu.RLock()
+		out := make([]map[string]any, 0)
+		for k, v := range lp.mem {
+			if prefix != "" && !strings.HasPrefix(k, prefix) {
+				continue
+			}
+			if v.expAt > 0 && v.expAt <= now {
+				continue
+			}
+			out = append(out, map[string]any{"key": k, "value": v.val})
+		}
+		lp.memMu.RUnlock()
+		return out
+	})
+	_ = dcmsObj.Set("mem", memObj)
+
+	// dcms.on(event, fn) — подписка на серверные события движка (login, notify, like, ...)
+	_ = dcmsObj.Set("on", func(call goja.FunctionCall) goja.Value {
+		if !lp.hasPerm("hooks") {
+			panic(vm.NewTypeError("нет права 'hooks' в plugin.json"))
+		}
+		if len(call.Arguments) < 2 {
+			panic(vm.NewTypeError("dcms.on требует (event, fn)"))
+		}
+		evName := strings.TrimSpace(call.Argument(0).String())
+		fn, ok := goja.AssertFunction(call.Argument(1))
+		if !ok {
+			panic(vm.NewTypeError("второй аргумент dcms.on должен быть функцией"))
+		}
+		unsub := m.app.Hook(evName, func(data map[string]any) {
+			lp.mu.Lock()
+			if lp.stopped {
+				lp.mu.Unlock()
+				return
+			}
+			timer := time.AfterFunc(2*time.Second, func() { vm.Interrupt("hook timeout") })
+			_, herr := fn(goja.Undefined(), vm.ToValue(data))
+			timer.Stop()
+			vm.ClearInterrupt()
+			if herr != nil {
+				lp.addLog("hook[" + evName + "] error: " + herr.Error())
+			}
+			lp.mu.Unlock()
+		})
+		lp.unhooks = append(lp.unhooks, unsub)
+		return goja.Undefined()
+	})
+
+	// dcms.files — безопасная загрузка и удаление файлов плагина в uploads/
+	filesObj := vm.NewObject()
+	allowedExts := map[string]bool{"jpg": true, "jpeg": true, "png": true, "gif": true, "webp": true, "svg": true, "txt": true, "json": true}
+	_ = filesObj.Set("save", func(b64, ext, subdir string) map[string]any {
+		if !lp.hasPerm("files") {
+			panic(vm.NewTypeError("нет права 'files' в plugin.json"))
+		}
+		ext = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(ext)), ".")
+		if !allowedExts[ext] {
+			return map[string]any{"error": "недопустимое расширение файла"}
+		}
+		if idx := strings.Index(b64, ","); idx > 0 && strings.HasPrefix(b64, "data:") {
+			b64 = b64[idx+1:]
+		}
+		raw, err := base64.StdEncoding.DecodeString(b64)
+		if err != nil || len(raw) == 0 || len(raw) > 5<<20 {
+			return map[string]any{"error": "ошибка декодирования файла или превышен лимит 5 МБ"}
+		}
+		sub := strings.Trim(filepath.ToSlash(filepath.Clean("/"+subdir)), "/")
+		if strings.Contains(sub, "..") {
+			sub = ""
+		}
+		fname := fmt.Sprintf("f_%d_%d.%s", core.Now(), time.Now().UnixNano()%100000, ext)
+		rel := "uploads/" + fname
+		if sub != "" {
+			rel = "uploads/" + sub + "/" + fname
+		}
+		full := filepath.Join(m.pluginDir(slug), filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			return map[string]any{"error": err.Error()}
+		}
+		if err := os.WriteFile(full, raw, 0o644); err != nil {
+			return map[string]any{"error": err.Error()}
+		}
+		return map[string]any{"ok": true, "path": rel, "url": "/plugins/" + slug + "/" + rel}
+	})
+	_ = filesObj.Set("del", func(rel string) bool {
+		if !lp.hasPerm("files") {
+			panic(vm.NewTypeError("нет права 'files' в plugin.json"))
+		}
+		clean := strings.TrimPrefix(filepath.ToSlash(filepath.Clean("/"+rel)), "/")
+		if !strings.HasPrefix(clean, "uploads/") || strings.Contains(clean, "..") {
+			return false
+		}
+		return os.Remove(filepath.Join(m.pluginDir(slug), filepath.FromSlash(clean))) == nil
+	})
+	_ = dcmsObj.Set("files", filesObj)
+
 	_ = vm.Set("dcms", dcmsObj)
 
 	// console.log алиас → dcms.log
@@ -401,12 +567,46 @@ func (p *loadedPlugin) handleHTTP(c *core.Ctx, subPath string) error {
 		return core.ErrNotFound("Маршрут плагина не найден")
 	}
 
-	// Парсим JSON тело (если есть)
+	// Парсим JSON или multipart/form-data тело (если есть)
 	var body any
+	filesMap := map[string]any{}
 	if c.R.Body != nil && (method == "POST" || method == "PUT" || method == "PATCH") {
-		raw, _ := io.ReadAll(io.LimitReader(c.R.Body, 1<<20))
-		if len(bytes.TrimSpace(raw)) > 0 {
-			_ = json.Unmarshal(raw, &body)
+		ctHdr := c.R.Header.Get("Content-Type")
+		if strings.HasPrefix(ctHdr, "multipart/form-data") {
+			if err := c.R.ParseMultipartForm(8 << 20); err == nil && c.R.MultipartForm != nil {
+				bm := map[string]any{}
+				for k, vals := range c.R.MultipartForm.Value {
+					if len(vals) > 0 {
+						bm[k] = vals[0]
+					}
+				}
+				body = bm
+				for k, fhs := range c.R.MultipartForm.File {
+					if len(fhs) == 0 {
+						continue
+					}
+					fh := fhs[0]
+					if fh.Size > 5<<20 {
+						continue
+					}
+					if f, err := fh.Open(); err == nil {
+						raw, _ := io.ReadAll(io.LimitReader(f, 5<<20))
+						f.Close()
+						filesMap[k] = map[string]any{
+							"name":     filepath.Base(fh.Filename),
+							"ext":      strings.TrimPrefix(strings.ToLower(filepath.Ext(fh.Filename)), "."),
+							"size":     len(raw),
+							"mime":     http.DetectContentType(raw),
+							"data_b64": base64.StdEncoding.EncodeToString(raw),
+						}
+					}
+				}
+			}
+		} else {
+			raw, _ := io.ReadAll(io.LimitReader(c.R.Body, 1<<20))
+			if len(bytes.TrimSpace(raw)) > 0 {
+				_ = json.Unmarshal(raw, &body)
+			}
 		}
 	}
 
@@ -438,6 +638,7 @@ func (p *loadedPlugin) handleHTTP(c *core.Ctx, subPath string) error {
 		"params":  params,
 		"query":   query,
 		"body":    body,
+		"files":   filesMap,
 		"user":    userObj,
 		"isAdmin": isAdmin,
 	}

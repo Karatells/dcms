@@ -25,6 +25,9 @@ router.add('/', async ctx => {
   out.push(h('div.grid-links', menu.map(m => h('a.ptile', { href: m.url }, icon(menuIcon(m.icon), 24), h('span', m.name), m.count ? h('span.badge', m.count) : null))));
   const notes = d.blocks && d.blocks.notes;
   if (notes) out.push(ui.section('Блоги', h('div.list', notes.items.length ? notes.items.map(n => h('a.list-item', { href: '/notes/' + n.id }, h('div.main', h('div.title', n.title), h('div.small.muted', n.author.nick, ' · ', n.preview)), h('span.badge', icon('message', 12), ' ', n.comm))) : ui.empty('Записей пока нет', 'book'))));
+  const { pluginWidgets } = await import('../core.js');
+  const pWidgets = await pluginWidgets.render('home', { data: d });
+  if (pWidgets.length) out.push(...pWidgets);
   out.push(h('div.card.pad.small.muted.row', icon('users', 14), `Онлайн: ${d.users_online}`, d.guests_online ? ` · гостей: ${d.guests_online}` : '', h('span.grow'), state.config.site_name || ''));
   return out;
 });
