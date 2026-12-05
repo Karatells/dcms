@@ -1,4 +1,4 @@
-/* Стили плагина «Город DCMS» v2.0 (адаптив под мобильные, Fullscreen, альбомный режим, джойстик) */
+/* Стили плагина «Город DCMS» v3.0 (нативный джойстик, принудительный альбомный режим, интерьеры) */
 .dc-stage {
   position: relative;
   width: 100%;
@@ -8,8 +8,10 @@
   overflow: hidden;
   border: 1px solid var(--border);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
-  background: #0b6ea3;
+  background: #09699c;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   touch-action: none;
 }
 .dc-stage.dc-full,
@@ -23,14 +25,29 @@
   border-radius: 0;
   border: none;
 }
+/* Принудительная альбомная ориентация для телефонов (работает даже на iOS Safari!) */
+.dc-stage.dc-rot-landscape {
+  position: fixed !important;
+  top: 50% !important;
+  left: 50% !important;
+  width: 100dvh !important;
+  height: 100vw !important;
+  max-height: none !important;
+  transform: translate(-50%, -50%) rotate(90deg);
+  transform-origin: center center;
+  z-index: 980;
+  border-radius: 0;
+  border: none;
+}
+
 .dc-canvas {
   display: block;
   width: 100%;
   height: 100%;
   cursor: pointer;
+  touch-action: none;
 }
 
-/* Верхний HUD */
 .dc-hud-top {
   position: absolute;
   top: 8px;
@@ -57,7 +74,7 @@
   gap: 4px;
   padding: 5px 9px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.78);
+  background: rgba(15, 23, 42, 0.8);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -66,43 +83,30 @@
   font-weight: 600;
   line-height: 1.1;
 }
-.dc-pill-btn {
-  cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease;
-}
-.dc-pill-btn:hover {
-  background: rgba(30, 41, 59, 0.94);
-  border-color: rgba(56, 189, 248, 0.75);
-}
-.dc-pill-btn.active {
-  background: #eab308;
-  color: #0f172a;
-  border-color: #fef08a;
-}
+.dc-pill-btn { cursor: pointer; }
+.dc-pill-btn:hover { background: rgba(30, 41, 59, 0.94); border-color: rgba(56, 189, 248, 0.75); }
+.dc-pill-btn.active { background: #eab308; color: #0f172a; border-color: #fef08a; }
 
-/* Баннер активной миссии А→Б */
 .dc-mission-bar {
   position: absolute;
-  top: 52px;
+  top: 48px;
   left: 8px;
-  max-width: min(340px, calc(100% - 120px));
-  padding: 7px 11px;
-  border-radius: 12px;
-  background: rgba(15, 23, 42, 0.84);
-  backdrop-filter: blur(10px);
+  max-width: min(330px, calc(100% - 115px));
+  padding: 6px 10px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.86);
   border: 1px solid rgba(250, 204, 21, 0.55);
   color: #f8fafc;
-  font-size: 12px;
+  font-size: 11.5px;
   display: flex;
   align-items: center;
   gap: 8px;
   z-index: 5;
 }
 
-/* Панель терраформирования Мэра */
 .dc-terra-bar {
   position: absolute;
-  top: 52px;
+  top: 48px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -110,29 +114,38 @@
   gap: 4px;
   padding: 5px 7px;
   border-radius: 12px;
-  background: rgba(15, 23, 42, 0.88);
+  background: rgba(15, 23, 42, 0.9);
   border: 1px solid rgba(250, 204, 21, 0.65);
   max-width: calc(100% - 16px);
   overflow-x: auto;
-  z-index: 6;
+  z-index: 8;
 }
 
-/* Виртуальный джойстик (слева снизу) */
+/* Нативный сенсорный джойстик с большой зоной захвата */
 .dc-joy-zone {
   position: absolute;
-  left: 14px;
-  bottom: 64px;
-  width: 112px;
-  height: 112px;
+  left: 8px;
+  bottom: 58px;
+  width: 136px;
+  height: 136px;
   border-radius: 50%;
-  background: rgba(15, 23, 42, 0.42);
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  backdrop-filter: blur(6px);
   touch-action: none;
-  z-index: 7;
+  -webkit-touch-callout: none;
+  z-index: 9;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.dc-joy-ring {
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.42);
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
 }
 .dc-joy-knob {
   width: 46px;
@@ -140,34 +153,27 @@
   border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
   border: 2px solid #e0f2fe;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
   pointer-events: none;
-  transform: translate(0, 0);
+  will-change: transform;
 }
 
-/* Кнопка контекстного действия (справа снизу) */
 .dc-act-fab {
   position: absolute;
   right: 14px;
-  bottom: 68px;
+  bottom: 66px;
   padding: 12px 16px;
   border-radius: 999px;
   border: 2px solid #fef08a;
   background: linear-gradient(135deg, #22c55e, #16a34a);
   color: #fff;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 800;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
   cursor: pointer;
-  z-index: 7;
-  animation: dcPulse 1.4s infinite;
-}
-@keyframes dcPulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.04); }
+  z-index: 9;
 }
 
-/* Нижний HUD */
 .dc-hud-bottom {
   position: absolute;
   left: 8px;
@@ -175,7 +181,7 @@
   bottom: 8px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   pointer-events: none;
   z-index: 6;
 }
@@ -185,9 +191,8 @@
   gap: 5px;
   padding: 5px 7px;
   border-radius: 12px;
-  background: rgba(15, 23, 42, 0.8);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(15, 23, 42, 0.82);
+  backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.15);
   pointer-events: auto;
   overflow-x: auto;
@@ -213,6 +218,7 @@
 .dc-btn:hover { background: rgba(255, 255, 255, 0.18); }
 .dc-btn.primary { background: linear-gradient(135deg, #2563eb, #0ea5e9); border-color: #7dd3fc; }
 .dc-btn.gold { background: linear-gradient(135deg, #f59e0b, #d97706); border-color: #fde68a; }
+.dc-btn.danger { background: linear-gradient(135deg, #dc2626, #b91c1c); border-color: #fca5a5; }
 
 .dc-chat-in {
   flex: 1;
@@ -225,7 +231,6 @@
   font-size: 13px;
   outline: none;
 }
-.dc-chat-in::placeholder { color: rgba(226, 232, 240, 0.65); }
 
 .dc-box {
   padding: 11px 12px;
@@ -247,19 +252,7 @@
   background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(14, 165, 233, 0.08));
 }
 
-/* Ландшафтный мобильный режим (малая высота экрана) */
-@media (max-height: 500px) and (orientation: landscape) {
-  .dc-pill { padding: 4px 7px; font-size: 11px; }
-  .dc-joy-zone { width: 92px; height: 92px; bottom: 54px; left: 10px; }
-  .dc-joy-knob { width: 38px; height: 38px; }
-  .dc-act-fab { bottom: 56px; right: 10px; padding: 9px 13px; font-size: 12.5px; }
-  .dc-mission-bar { top: 40px; padding: 5px 9px; font-size: 11px; }
-}
-
 @media (max-width: 680px) {
-  .dc-stage {
-    height: min(74dvh, 560px);
-    min-height: 400px;
-  }
+  .dc-stage { height: min(74dvh, 560px); min-height: 400px; }
   .dc-pill { padding: 4px 7px; font-size: 11px; }
 }
