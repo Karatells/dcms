@@ -762,8 +762,23 @@ export class CityEngine {
     const phase = this.getDayPhase();
     const isNight = phase === 'night', isSunset = phase === 'sunset';
 
-    ctx.fillStyle = isNight ? '#061326' : isSunset ? '#1d2b47' : '#09699c';
+    // Богатый океан с градиентом и анимированными волнами
+    const waterGrad = ctx.createLinearGradient(0, 0, this.w, this.h);
+    if (isNight) { waterGrad.addColorStop(0, '#040d1d'); waterGrad.addColorStop(1, '#0b1e3b'); }
+    else if (isSunset) { waterGrad.addColorStop(0, '#1e2749'); waterGrad.addColorStop(0.5, '#3b2d54'); waterGrad.addColorStop(1, '#1a385c'); }
+    else { waterGrad.addColorStop(0, '#0284c7'); waterGrad.addColorStop(0.5, '#0ea5e9'); waterGrad.addColorStop(1, '#0369a1'); }
+    ctx.fillStyle = waterGrad;
     ctx.fillRect(0, 0, this.w, this.h);
+
+    ctx.save();
+    ctx.strokeStyle = isNight ? 'rgba(148,197,255,0.12)' : 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 20; i++) {
+      const wy = ((i * 49 + this._t * 7) % (this.h + 40)) - 20;
+      const wx = ((i * 173 + Math.sin(this._t * 0.8 + i) * 32) % (this.w + 120)) - 60;
+      ctx.beginPath(); ctx.moveTo(wx, wy); ctx.quadraticCurveTo(wx + 24, wy - 3, wx + 48, wy); ctx.stroke();
+    }
+    ctx.restore();
 
     ctx.save();
     ctx.translate(this.w / 2, this.h / 2);
@@ -786,6 +801,9 @@ export class CityEngine {
       }
     }
 
+    // Деревянный причал и лодочка у южного пляжа
+    this._drawPierAndBoat(ctx, 26, 48);
+
     const activeTarget = this._getActiveTarget();
     if (activeTarget) {
       const p1 = this.gridToWorld(this.player.x, this.player.y);
@@ -802,13 +820,25 @@ export class CityEngine {
     const drawables = [];
     drawables.push({ depth: 31 + 30, draw: () => this._drawFountain(ctx, 31, 30, this.cellAt(31, 30).h * STEP_H) });
 
+    // Светофоры на главных перекрёстках и уличные фонари
+    const signals = [[16.2, 28.2], [31.2, 28.2], [38.2, 28.2], [31.2, 36.2], [38.2, 36.2]];
+    for (const [sx, sy] of signals) {
+      const elev = this.cellAt(sx, sy).h * STEP_H;
+      drawables.push({ depth: sx + sy + 0.1, draw: () => this._drawTrafficLight(ctx, sx, sy, elev) });
+    }
+    const lamps = [[27.4, 28.4], [35.4, 28.4], [27.4, 32.4], [35.4, 32.4], [20.4, 41.4], [34.4, 41.4]];
+    for (const [lx, ly] of lamps) {
+      const elev = this.cellAt(lx, ly).h * STEP_H;
+      drawables.push({ depth: lx + ly + 0.1, draw: () => this._drawStreetLamp(ctx, lx, ly, elev, isNight || isSunset) });
+    }
+
     for (const m of MUNICIPAL) {
       const hov = this.hoverObj && this.hoverObj.kind === 'municipal' && this.hoverObj.obj.id === m.id;
       const elev = this.cellAt(m.x + 1, m.y + 1).h * STEP_H;
       drawables.push({
         depth: m.x + m.y + 3.1,
         draw: () => {
-          this._drawIsoBox(ctx, m.x, m.y, m.w, m.h, m.height, m.wall, m.roof, m.emoji + ' ' + m.name, hov, isNight || isSunset, m.floors, elev);
+          this._drawIsoBox(ctx, m.x, m.y, m.w, m.h, m.height, m.wall, m.roof, m.emoji + ' ' + m.name, hov, isNight || isSunset, m.floors, elev, { isShop: m.id === 'shop', roofProps: true });
           if (m.ferris) this._drawFerrisWheel(ctx, m.x + 1, m.y + 1, elev);
         },
       });
@@ -818,7 +848,7 @@ export class CityEngine {
       const elev = this.cellAt(b.x, b.y).h * STEP_H;
       drawables.push({
         depth: b.x + b.y + 2.5,
-        draw: () => this._drawIsoBox(ctx, b.x, b.y, b.w, b.h, b.height, b.wall, b.roof, b.lighthouse ? '🚨 Маяк' : '', false, isNight || isSunset, b.floors, elev),
+        draw: () => this._drawIsoBox(ctx, b.x, b.y, b.w, b.h, b.height, b.wall, b.roof, b.lighthouse ? '🚨 Маяк' : '', false, isNight || isSunset, b.floors, elev, { roofProps: true }),
       });
     }
 
@@ -846,6 +876,9 @@ export class CityEngine {
     drawables.sort((a, b) => a.depth - b.depth);
     for (const d of drawables) d.draw();
 
+    // Птицы в небе над островом
+    this._drawBirds(ctx);
+
     if (activeTarget) this._drawBeacon(ctx, activeTarget);
 
     for (const fl of this.floats) {
@@ -857,12 +890,25 @@ export class CityEngine {
 
     ctx.restore();
 
-    if (isSunset) {
-      const g = ctx.createLinearGradient(0, 0, 0, this.h);
-      g.addColorStop(0, 'rgba(251, 146, 60, 0.14)'); g.addColorStop(1, 'rgba(139, 92, 246, 0.12)');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, this.w, this.h);
-    } else if (isNight) {
-      ctx.fillStyle = 'rgba(8, 16, 40, 0.24)'; ctx.fillRect(0, 0, this.w, this.h);
+    // Тёплые объёмные солнечные лучи (God rays) и атмосферный фильтр
+    if (!isNight) {
+      ctx.save();
+      const rayGrad = ctx.createLinearGradient(0, 0, this.w * 0.72, this.h * 0.78);
+      if (isSunset) {
+        rayGrad.addColorStop(0, 'rgba(251, 146, 60, 0.24)');
+        rayGrad.addColorStop(0.5, 'rgba(253, 186, 116, 0.08)');
+        rayGrad.addColorStop(1, 'rgba(139, 92, 246, 0.14)');
+      } else {
+        rayGrad.addColorStop(0, 'rgba(254, 249, 195, 0.17)');
+        rayGrad.addColorStop(0.45, 'rgba(254, 240, 138, 0.05)');
+        rayGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
+      }
+      ctx.fillStyle = rayGrad;
+      ctx.fillRect(0, 0, this.w, this.h);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = 'rgba(6, 14, 36, 0.28)';
+      ctx.fillRect(0, 0, this.w, this.h);
     }
 
     this._drawMinimap(ctx, activeTarget);
@@ -963,16 +1009,27 @@ export class CityEngine {
       ctx.closePath(); ctx.fill();
     }
 
+    const hash = (x * 17 + y * 31) & 15;
     const colors = {
-      grass:    phase === 'night' ? '#1e4d33' : phase === 'sunset' ? '#4a8540' : (h >= 3 ? '#5cb84b' : '#4fa83f'),
-      park:     phase === 'night' ? '#166534' : '#34d399',
-      sand:     phase === 'night' ? '#7c6a46' : '#f3d48c',
-      hill:     phase === 'night' ? '#246640' : '#44a03a',
+      grass:    phase === 'night' ? '#1e4d33' : phase === 'sunset' ? '#4f8c42' : (hash < 5 ? '#65c452' : hash < 11 ? '#57b546' : '#4ca63d'),
+      park:     phase === 'night' ? '#166534' : (hash % 2 ? '#34d399' : '#22c55e'),
+      sand:     phase === 'night' ? '#7c6a46' : (hash % 2 ? '#f7dc94' : '#edc975'),
+      hill:     phase === 'night' ? '#246640' : (hash % 2 ? '#4ca83e' : '#3e9434'),
       mountain: phase === 'night' ? '#475569' : '#94a3b8',
-      road:     phase === 'night' ? '#1e293b' : '#334155',
-      bridge:   '#92400e',
-      plaza:    phase === 'night' ? '#334155' : '#e2e8f0',
+      road:     phase === 'night' ? '#1b2538' : '#2c3749',
+      bridge:   '#9a5321',
+      plaza:    phase === 'night' ? '#334155' : (hash % 2 ? '#e2e8f0' : '#f1f5f9'),
     };
+
+    // Белая пенка прибоя у берега океана
+    if (h === 1 && (hFront === 0 || hRight === 0)) {
+      const pulse = Math.sin(this._t * 2.8 + x * 0.7) * 2.5;
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.65)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(p4.x, p4.y + 4 + pulse); ctx.lineTo(p3.x, p3.y + 4 + pulse); ctx.lineTo(p2.x, p2.y + 4 + pulse);
+      ctx.stroke();
+    }
 
     ctx.beginPath();
     ctx.moveTo(p1.x, p1.y - elev); ctx.lineTo(p2.x, p2.y - elev);
@@ -983,18 +1040,59 @@ export class CityEngine {
 
     if (t === 'mountain') {
       const cx = (p1.x + p3.x) / 2, cy = (p1.y + p3.y) / 2 - elev;
-      ctx.fillStyle = '#e2e8f0';
-      ctx.beginPath(); ctx.moveTo(cx, cy - 16); ctx.lineTo(cx + 16, cy + 4); ctx.lineTo(cx - 16, cy + 4); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f1f5f9';
+      ctx.beginPath(); ctx.moveTo(cx, cy - 18); ctx.lineTo(cx + 16, cy + 4); ctx.lineTo(cx - 16, cy + 4); ctx.closePath(); ctx.fill();
     }
     if (t === 'road') {
+      // Бордюр и разметка / пешеходная зебра на перекрёстках
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)'; ctx.lineWidth = 1; ctx.stroke();
       const cx = (p1.x + p3.x) / 2, cy = (p1.y + p3.y) / 2 - elev;
-      ctx.fillStyle = 'rgba(254, 240, 138, 0.55)';
-      ctx.beginPath(); ctx.arc(cx, cy, 1.8, 0, Math.PI * 2); ctx.fill();
+      const isCross = (x === 16 || x === 31 || x === 38 || x === 44) && (y === 16 || y === 28 || y === 36 || y === 41);
+      if (isCross) {
+        ctx.fillStyle = 'rgba(255,255,255,0.72)';
+        for (let z = -8; z <= 8; z += 5) ctx.fillRect(cx + z - 1.5, cy - 3, 2.5, 6);
+      } else {
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.65)';
+        ctx.beginPath(); ctx.arc(cx, cy, 2, 0, Math.PI * 2); ctx.fill();
+      }
     }
-    if ((t === 'park' || t === 'hill') && (x * 7 + y * 13) % 7 === 0) {
+    // Пышная 3D-растительность (дубы, берёзы, сосны, пальмы, клумбы)
+    if ((t === 'park' || t === 'hill' || t === 'grass') && hash === 3 && x > 4 && y > 4) {
       const cx = (p1.x + p3.x) / 2, cy = (p1.y + p3.y) / 2 - elev;
-      ctx.fillStyle = '#78350f'; ctx.fillRect(cx - 2, cy - 9, 4, 10);
-      ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.arc(cx, cy - 14, 8, 0, Math.PI * 2); ctx.fill();
+      const kind = (x + y) % 3;
+      ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(cx + 2, cy + 2, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
+      if (kind === 0) {
+        // Сосна
+        ctx.fillStyle = '#78350f'; ctx.fillRect(cx - 2, cy - 9, 4, 10);
+        ctx.fillStyle = '#14532d'; ctx.beginPath(); ctx.moveTo(cx, cy - 26); ctx.lineTo(cx + 10, cy - 8); ctx.lineTo(cx - 10, cy - 8); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.moveTo(cx, cy - 30); ctx.lineTo(cx + 7, cy - 16); ctx.lineTo(cx - 7, cy - 16); ctx.closePath(); ctx.fill();
+      } else if (kind === 1) {
+        // Берёза
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(cx - 1.8, cy - 12, 3.6, 13);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(cx - 1.8, cy - 8, 2, 1.5); ctx.fillRect(cx, cy - 4, 1.8, 1.5);
+        ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.arc(cx, cy - 17, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#86efac'; ctx.beginPath(); ctx.arc(cx - 3, cy - 20, 5, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Дуб
+        ctx.fillStyle = '#78350f'; ctx.fillRect(cx - 2.5, cy - 11, 5, 12);
+        ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.arc(cx - 4, cy - 15, 7, 0, Math.PI * 2); ctx.arc(cx + 5, cy - 14, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(cx, cy - 20, 8, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (t === 'sand' && hash === 7) {
+      // Пальма на пляже
+      const cx = (p1.x + p3.x) / 2, cy = (p1.y + p3.y) / 2 - elev;
+      ctx.strokeStyle = '#92400e'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.quadraticCurveTo(cx + 4, cy - 11, cx + 6, cy - 20); ctx.stroke();
+      ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 2.2;
+      [[-10, -4], [10, -3], [-8, -11], [9, -10], [0, -13]].forEach(([dx, dy]) => {
+        ctx.beginPath(); ctx.moveTo(cx + 6, cy - 20); ctx.quadraticCurveTo(cx + 6 + dx * 0.6, cy - 24 + dy * 0.5, cx + 6 + dx, cy - 18 + dy); ctx.stroke();
+      });
+    } else if (t === 'park' && hash === 9) {
+      // Цветочная клумба
+      const cx = (p1.x + p3.x) / 2, cy = (p1.y + p3.y) / 2 - elev;
+      ['#f43f5e', '#facc15', '#c084fc', '#38bdf8'].forEach((fc, idx) => {
+        ctx.fillStyle = fc; ctx.beginPath(); ctx.arc(cx - 5 + idx * 3.5, cy - 2 + (idx % 2) * 3, 2.2, 0, Math.PI * 2); ctx.fill();
+      });
     }
   }
 
@@ -1050,61 +1148,155 @@ export class CityEngine {
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y - elev); ctx.lineTo(p2.x, p2.y - elev);
       ctx.lineTo(p3.x, p3.y - elev); ctx.lineTo(p4.x, p4.y - elev); ctx.closePath();
-      ctx.fillStyle = hovered ? 'rgba(253, 224, 71, 0.35)' : 'rgba(255, 255, 255, 0.16)'; ctx.fill();
-      ctx.strokeStyle = hovered ? '#fde047' : 'rgba(255, 255, 255, 0.4)'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = hovered ? 'rgba(253, 224, 71, 0.28)' : 'rgba(134, 239, 172, 0.14)'; ctx.fill();
+      // Деревянный заборчик / живая изгородь по периметру
+      ctx.strokeStyle = hovered ? '#fde047' : '#92400e';
+      ctx.lineWidth = hovered ? 2.6 : 2.2;
+      ctx.setLineDash([6, 3]); ctx.stroke(); ctx.setLineDash([]);
+
       const c = this.gridToWorld(p.x + 1, p.y + 1);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.74)'; ctx.beginPath(); ctx.roundRect(c.x - 30, c.y - elev - 9, 60, 17, 5); ctx.fill();
-      ctx.fillStyle = hovered ? '#fde047' : '#e2e8f0'; ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('🏷️ ' + p.price, c.x, c.y - elev + 3);
+      const cy = c.y - elev;
+      // Стройматериалы: штабель брёвен + оранжевый конус + паллета кирпичей
+      ctx.fillStyle = '#b45309'; ctx.fillRect(c.x - 20, cy - 4, 14, 5); ctx.fillStyle = '#d97706'; ctx.fillRect(c.x - 19, cy - 8, 12, 4);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(c.x + 8, cy - 5, 11, 6);
+      ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.moveTo(c.x + 1, cy - 11); ctx.lineTo(c.x + 5, cy - 2); ctx.lineTo(c.x - 3, cy - 2); ctx.closePath(); ctx.fill();
+
+      // Парящий объёмный 3D-ценник
+      const bob = Math.sin(this._t * 3.2 + p.x) * 3;
+      const py = cy - 24 + bob;
+      ctx.save();
+      ctx.fillStyle = hovered ? '#22c55e' : 'rgba(15, 23, 42, 0.88)';
+      ctx.strokeStyle = hovered ? '#fef08a' : 'rgba(56, 189, 248, 0.65)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(c.x - 34, py - 11, 68, 20, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('🏷️ ' + p.price + ' DC', c.x, py + 3);
+      ctx.restore();
       return;
     }
-    const h = 22 + (p.level || 1) * 14;
+    const h = 24 + (p.level || 1) * 14;
     const label = (BIZ_EMOJI[p.bldType] || '🏡') + ' ' + (p.title || (p.owner ? p.owner.nick : 'Дом'));
-    this._drawIsoBox(ctx, p.x + 0.1, p.y + 0.1, 1.8, 1.8, h, p.wallColor || '#f8fafc', p.roofColor || '#e11d48', label, hovered, lit, p.level || 1, elev);
+    this._drawIsoBox(ctx, p.x + 0.1, p.y + 0.1, 1.8, 1.8, h, p.wallColor || '#f8fafc', p.roofColor || '#e11d48', label, hovered, lit, p.level || 1, elev, { roofProps: true });
   }
 
-  _drawIsoBox(ctx, gx, gy, gw, gh, height, wall, roof, label, hovered, lit, floors, elev) {
+  _drawIsoBox(ctx, gx, gy, gw, gh, height, wall, roof, label, hovered, lit, floors, elev, extra = {}) {
     const p1 = this.gridToWorld(gx, gy), p2 = this.gridToWorld(gx + gw, gy);
     const p3 = this.gridToWorld(gx + gw, gy + gh), p4 = this.gridToWorld(gx, gy + gh);
     const y1 = p1.y - elev, y2 = p2.y - elev, y3 = p3.y - elev, y4 = p4.y - elev;
 
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
-    ctx.beginPath(); ctx.moveTo(p1.x + 5, y1 + 4); ctx.lineTo(p2.x + 9, y2 + 4); ctx.lineTo(p3.x + 7, y3 + 6); ctx.lineTo(p4.x + 2, y4 + 6); ctx.closePath(); ctx.fill();
+    // Глубокая мягкая тень здания
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.28)';
+    ctx.beginPath(); ctx.moveTo(p1.x + 8, y1 + 5); ctx.lineTo(p2.x + 15, y2 + 6); ctx.lineTo(p3.x + 12, y3 + 9); ctx.lineTo(p4.x + 3, y4 + 8); ctx.closePath(); ctx.fill();
 
+    // Левая стена
     ctx.fillStyle = wall;
     ctx.beginPath(); ctx.moveTo(p4.x, y4); ctx.lineTo(p3.x, y3); ctx.lineTo(p3.x, y3 - height); ctx.lineTo(p4.x, y4 - height); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.10)'; ctx.fill();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.08)'; ctx.fill();
 
+    // Правая стена
     ctx.fillStyle = wall;
     ctx.beginPath(); ctx.moveTo(p3.x, y3); ctx.lineTo(p2.x, y2); ctx.lineTo(p2.x, y2 - height); ctx.lineTo(p3.x, y3 - height); ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(15, 23, 42, 0.22)'; ctx.fill();
 
+    // Стеклянные окна с бликами и тёплым интерьером внутри
     if (height >= 26) {
-      ctx.fillStyle = lit ? '#fde047' : '#38bdf8';
       const rows = Math.max(1, Math.min(6, floors || 2));
       for (let f = 0; f < rows; f++) {
-        const wy = -9 - f * ((height - 12) / rows);
+        const wy = -10 - f * ((height - 14) / rows);
         for (let k = 1; k <= 2; k++) {
           const t = k / 3;
-          ctx.fillRect(lerp(p4.x, p3.x, t) - 3.5, lerp(y4, y3, t) + wy - 4, 6, 6);
-          ctx.fillRect(lerp(p3.x, p2.x, t) - 2.5, lerp(y3, y2, t) + wy - 4, 6, 6);
+          const lx = lerp(p4.x, p3.x, t), ly = lerp(y4, y3, t) + wy;
+          const rx = lerp(p3.x, p2.x, t), ry = lerp(y3, y2, t) + wy;
+          const ww = extra.isShop && f === 0 ? 10 : 7, wh = extra.isShop && f === 0 ? 10 : 7;
+          ctx.fillStyle = lit ? '#fde047' : (extra.isShop ? '#f472b6' : '#38bdf8');
+          ctx.fillRect(lx - ww / 2, ly - wh / 2, ww, wh);
+          ctx.fillRect(rx - ww / 2, ry - wh / 2, ww, wh);
+          // Диагональный глянцевый блик стекла
+          ctx.fillStyle = 'rgba(255,255,255,0.45)';
+          ctx.fillRect(lx - ww / 2 + 1, ly - wh / 2 + 1, 2, wh - 2);
+          ctx.fillRect(rx - ww / 2 + 1, ry - wh / 2 + 1, 2, wh - 2);
         }
       }
     }
 
+    // Крыша + парапет
     ctx.fillStyle = roof;
     ctx.beginPath(); ctx.moveTo(p1.x, y1 - height); ctx.lineTo(p2.x, y2 - height); ctx.lineTo(p3.x, y3 - height); ctx.lineTo(p4.x, y4 - height); ctx.closePath(); ctx.fill();
-    if (hovered) { ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5; ctx.stroke(); }
+    ctx.strokeStyle = hovered ? '#fde047' : 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = hovered ? 2.6 : 1; ctx.stroke();
+
+    // Вентиляция (HVAC) и антенна на крыше
+    if (extra.roofProps && height >= 32) {
+      const rcX = (p1.x + p3.x) / 2, rcY = (y1 + y3) / 2 - height;
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(rcX - 8, rcY - 5, 10, 6);
+      ctx.fillStyle = '#64748b'; ctx.fillRect(rcX - 6, rcY - 4, 6, 3);
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(rcX + 7, rcY - 2); ctx.lineTo(rcX + 7, rcY - 14); ctx.stroke();
+    }
 
     if (label) {
-      const cx = (p1.x + p3.x) / 2, cy = (y1 + y3) / 2 - height - 10;
+      const cx = (p1.x + p3.x) / 2, cy = (y1 + y3) / 2 - height - 13;
       const short = label.length > 18 ? label.slice(0, 17) + '…' : label;
-      ctx.font = 'bold 10px system-ui, sans-serif';
-      const tw = ctx.measureText(short).width + 10;
-      ctx.fillStyle = hovered ? 'rgba(234, 179, 8, 0.95)' : 'rgba(15, 23, 42, 0.80)';
-      ctx.beginPath(); ctx.roundRect(cx - tw / 2, cy - 10, tw, 16, 5); ctx.fill();
-      ctx.fillStyle = hovered ? '#0f172a' : '#f8fafc'; ctx.textAlign = 'center'; ctx.fillText(short, cx, cy + 1);
+      ctx.font = 'bold 10.5px system-ui, sans-serif';
+      const tw = ctx.measureText(short).width + 14;
+      ctx.fillStyle = extra.isShop ? 'rgba(219, 39, 119, 0.92)' : hovered ? 'rgba(234, 179, 8, 0.96)' : 'rgba(15, 23, 42, 0.84)';
+      ctx.strokeStyle = extra.isShop ? '#fbcfe8' : 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.roundRect(cx - tw / 2, cy - 11, tw, 18, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = hovered && !extra.isShop ? '#0f172a' : '#f8fafc'; ctx.textAlign = 'center'; ctx.fillText(short, cx, cy + 2);
     }
+  }
+
+  _drawPierAndBoat(ctx, gx, gy) {
+    const c = this.gridToWorld(gx, gy);
+    ctx.save(); ctx.translate(c.x, c.y);
+    ctx.fillStyle = '#92400e';
+    ctx.beginPath(); ctx.moveTo(-12, -10); ctx.lineTo(14, -22); ctx.lineTo(36, 4); ctx.lineTo(10, 16); ctx.closePath(); ctx.fill();
+    const bob = Math.sin(this._t * 2.4) * 3;
+    ctx.translate(34, 18 + bob);
+    ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.ellipse(0, 0, 18, 7, -0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.ellipse(0, -1, 12, 4, -0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  _drawTrafficLight(ctx, gx, gy, elev) {
+    const c = this.gridToWorld(gx, gy);
+    const cy = c.y - elev;
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(c.x, cy); ctx.lineTo(c.x, cy - 22); ctx.stroke();
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(c.x - 3, cy - 27, 6, 12);
+    const phase = Math.floor(this._t * 0.5) % 3;
+    ctx.fillStyle = phase === 0 ? '#ef4444' : phase === 1 ? '#facc15' : '#22c55e';
+    ctx.beginPath(); ctx.arc(c.x, cy - 24 + phase * 3.5, 2, 0, Math.PI * 2); ctx.fill();
+  }
+
+  _drawStreetLamp(ctx, gx, gy, elev, lit) {
+    const c = this.gridToWorld(gx, gy);
+    const cy = c.y - elev;
+    ctx.strokeStyle = '#475569'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(c.x, cy); ctx.lineTo(c.x, cy - 26); ctx.stroke();
+    ctx.fillStyle = lit ? '#fde047' : '#e2e8f0';
+    ctx.beginPath(); ctx.arc(c.x, cy - 28, 3.2, 0, Math.PI * 2); ctx.fill();
+    if (lit) {
+      const g = ctx.createRadialGradient(c.x, cy - 28, 1, c.x, cy - 28, 32);
+      g.addColorStop(0, 'rgba(253,224,71,0.52)'); g.addColorStop(1, 'rgba(253,224,71,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, cy - 28, 32, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  _drawBirds(ctx) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 4; i++) {
+      const a = this._t * 0.35 + i * 1.6;
+      const bx = Math.cos(a) * 380 + i * 40, by = Math.sin(a * 1.3) * 190 - 180;
+      const wing = Math.sin(this._t * 10 + i * 2) * 3.5;
+      ctx.beginPath();
+      ctx.moveTo(bx - 6, by + wing); ctx.quadraticCurveTo(bx - 2, by - 3, bx, by);
+      ctx.quadraticCurveTo(bx + 2, by - 3, bx + 6, by + wing); ctx.stroke();
+    }
+    ctx.restore();
   }
 
   _drawFountain(ctx, gx, gy, elev) {
@@ -1175,26 +1367,46 @@ export class CityEngine {
   }
 
   _drawMinimap(ctx, activeTarget) {
-    const s = this.w < 600 ? 84 : 112;
-    const x0 = this.w - s - 10, y0 = 50;
+    const s = this.w < 600 ? 88 : 114;
+    const r = s / 2;
+    const x0 = this.w - s - 12, y0 = 52;
+    const cx = x0 + r, cy = y0 + r;
     this._miniRect = { x: x0, y: y0, s };
+
     ctx.save();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)'; ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.roundRect(x0 - 2, y0 - 2, s + 4, s + 4, 10); ctx.fill(); ctx.stroke();
+    // Круглая 3D-миникарта в глянцевой оправе
+    ctx.beginPath(); ctx.arc(cx, cy, r + 3, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.82)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)'; ctx.lineWidth = 2.5; ctx.stroke();
+
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = '#073b61'; ctx.fillRect(x0, y0, s, s);
     const cell = s / MAP;
     for (let y = 0; y < MAP; y += 2) {
       for (let x = 0; x < MAP; x += 2) {
         const c = this.cellAt(x, y);
         if (c.t === 'water') continue;
-        ctx.fillStyle = c.t === 'road' || c.t === 'bridge' ? '#94a3b8' : c.t === 'mountain' ? '#e2e8f0' : c.t === 'sand' ? '#fde68a' : (c.h >= 4 ? '#15803d' : '#22c55e');
+        ctx.fillStyle = c.t === 'road' || c.t === 'bridge' ? '#94a3b8' : c.t === 'mountain' ? '#f1f5f9' : c.t === 'sand' ? '#fde68a' : (c.h >= 4 ? '#15803d' : '#22c55e');
         ctx.fillRect(x0 + x * cell, y0 + y * cell, cell * 2.1, cell * 2.1);
       }
     }
     ctx.fillStyle = '#f472b6';
-    for (const [, o] of this.others) { if (!o.interior) { ctx.beginPath(); ctx.arc(x0 + o.x * cell, y0 + o.y * cell, 2.1, 0, Math.PI * 2); ctx.fill(); } }
-    if (activeTarget) { ctx.fillStyle = activeTarget.color; ctx.beginPath(); ctx.arc(x0 + activeTarget.x * cell, y0 + activeTarget.y * cell, 3.5 + Math.sin(this._t * 7) * 1.2, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.arc(x0 + this.player.x * cell, y0 + this.player.y * cell, 3.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    for (const [, o] of this.others) { if (!o.interior) { ctx.beginPath(); ctx.arc(x0 + o.x * cell, y0 + o.y * cell, 2.2, 0, Math.PI * 2); ctx.fill(); } }
+    if (activeTarget) {
+      ctx.fillStyle = activeTarget.color;
+      ctx.beginPath(); ctx.arc(x0 + activeTarget.x * cell, y0 + activeTarget.y * cell, 3.6 + Math.sin(this._t * 7) * 1.2, 0, Math.PI * 2); ctx.fill();
+    }
+    const px = x0 + this.player.x * cell, py = y0 + this.player.y * cell;
+    ctx.strokeStyle = 'rgba(56,189,248,0.5)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(px, py, 6 + Math.sin(this._t * 4) * 2, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    // Глянцевый блик сверху и буква N
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)'; ctx.beginPath(); ctx.arc(cx, y0 - 1, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fde047'; ctx.font = 'bold 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('N', cx, y0 + 2);
     ctx.restore();
   }
 }
