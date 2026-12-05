@@ -820,16 +820,24 @@ export class CityEngine {
     const drawables = [];
     drawables.push({ depth: 31 + 30, draw: () => this._drawFountain(ctx, 31, 30, this.cellAt(31, 30).h * STEP_H) });
 
-    // Светофоры на главных перекрёстках и уличные фонари
+    // Светофоры, фонари, скамейки и пожарные гидранты вдоль улиц
     const signals = [[16.2, 28.2], [31.2, 28.2], [38.2, 28.2], [31.2, 36.2], [38.2, 36.2]];
     for (const [sx, sy] of signals) {
       const elev = this.cellAt(sx, sy).h * STEP_H;
       drawables.push({ depth: sx + sy + 0.1, draw: () => this._drawTrafficLight(ctx, sx, sy, elev) });
     }
-    const lamps = [[27.4, 28.4], [35.4, 28.4], [27.4, 32.4], [35.4, 32.4], [20.4, 41.4], [34.4, 41.4]];
+    const lamps = [[27.4, 28.4], [35.4, 28.4], [27.4, 32.4], [35.4, 32.4], [20.4, 41.4], [34.4, 41.4], [15.4, 24.4], [15.4, 32.4]];
     for (const [lx, ly] of lamps) {
       const elev = this.cellAt(lx, ly).h * STEP_H;
       drawables.push({ depth: lx + ly + 0.1, draw: () => this._drawStreetLamp(ctx, lx, ly, elev, isNight || isSunset) });
+    }
+    const streetProps = [
+      [15.4, 22.6, 'bench'], [15.4, 30.6, 'bench'], [28.4, 32.6, 'bench'], [34.4, 32.6, 'bench'],
+      [16.6, 25.5, 'hydrant'], [31.6, 33.5, 'hydrant'], [18.2, 27.6, 'hydrant'], [24.2, 40.6, 'bench'],
+    ];
+    for (const [px, py, kind] of streetProps) {
+      const elev = this.cellAt(px, py).h * STEP_H;
+      drawables.push({ depth: px + py + 0.08, draw: () => this._drawStreetProp(ctx, px, py, elev, kind) });
     }
 
     for (const m of MUNICIPAL) {
@@ -994,7 +1002,7 @@ export class CityEngine {
     const hFront = this.cellAt(x, y + 1).h;
     if (h > hFront) {
       const drop = (h - hFront) * STEP_H + 3;
-      ctx.fillStyle = t === 'mountain' ? '#475569' : t === 'bridge' ? '#78350f' : h >= 4 ? '#6b4c30' : '#7c5a38';
+      ctx.fillStyle = t === 'sand' ? '#f59e0b' : t === 'mountain' ? '#475569' : t === 'bridge' ? '#78350f' : h >= 4 ? '#6b4c30' : '#7c5a38';
       ctx.beginPath();
       ctx.moveTo(p4.x, p4.y - elev); ctx.lineTo(p3.x, p3.y - elev);
       ctx.lineTo(p3.x, p3.y - elev + drop); ctx.lineTo(p4.x, p4.y - elev + drop);
@@ -1002,7 +1010,7 @@ export class CityEngine {
     }
     if (h > hRight) {
       const drop = (h - hRight) * STEP_H + 3;
-      ctx.fillStyle = t === 'mountain' ? '#334155' : t === 'bridge' ? '#451a03' : h >= 4 ? '#4e3520' : '#5e4329';
+      ctx.fillStyle = t === 'sand' ? '#d97706' : t === 'mountain' ? '#334155' : t === 'bridge' ? '#451a03' : h >= 4 ? '#4e3520' : '#5e4329';
       ctx.beginPath();
       ctx.moveTo(p3.x, p3.y - elev); ctx.lineTo(p2.x, p2.y - elev);
       ctx.lineTo(p2.x, p2.y - elev + drop); ctx.lineTo(p3.x, p3.y - elev + drop);
@@ -1056,27 +1064,29 @@ export class CityEngine {
         ctx.beginPath(); ctx.arc(cx, cy, 2, 0, Math.PI * 2); ctx.fill();
       }
     }
-    // Пышная 3D-растительность (дубы, берёзы, сосны, пальмы, клумбы)
-    if ((t === 'park' || t === 'hill' || t === 'grass') && hash === 3 && x > 4 && y > 4) {
+    // Пышная 3D-растительность (дубы, берёзы, сосны, пальмы, клумбы — богатая плотность!)
+    if ((t === 'park' || t === 'hill' || t === 'grass') && (hash === 3 || hash === 11) && x > 4 && y > 4) {
       const cx = (p1.x + p3.x) / 2, cy = (p1.y + p3.y) / 2 - elev;
       const kind = (x + y) % 3;
-      ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(cx + 2, cy + 2, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(cx + 3, cy + 2, 10, 4.5, 0, 0, Math.PI * 2); ctx.fill();
       if (kind === 0) {
-        // Сосна
+        // Многоярусная сосна
         ctx.fillStyle = '#78350f'; ctx.fillRect(cx - 2, cy - 9, 4, 10);
-        ctx.fillStyle = '#14532d'; ctx.beginPath(); ctx.moveTo(cx, cy - 26); ctx.lineTo(cx + 10, cy - 8); ctx.lineTo(cx - 10, cy - 8); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.moveTo(cx, cy - 30); ctx.lineTo(cx + 7, cy - 16); ctx.lineTo(cx - 7, cy - 16); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#14532d'; ctx.beginPath(); ctx.moveTo(cx, cy - 24); ctx.lineTo(cx + 11, cy - 7); ctx.lineTo(cx - 11, cy - 7); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.moveTo(cx, cy - 30); ctx.lineTo(cx + 8, cy - 15); ctx.lineTo(cx - 8, cy - 15); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.moveTo(cx, cy - 34); ctx.lineTo(cx + 5, cy - 23); ctx.lineTo(cx - 5, cy - 23); ctx.closePath(); ctx.fill();
       } else if (kind === 1) {
-        // Берёза
-        ctx.fillStyle = '#f8fafc'; ctx.fillRect(cx - 1.8, cy - 12, 3.6, 13);
-        ctx.fillStyle = '#1e293b'; ctx.fillRect(cx - 1.8, cy - 8, 2, 1.5); ctx.fillRect(cx, cy - 4, 1.8, 1.5);
-        ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.arc(cx, cy - 17, 9, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#86efac'; ctx.beginPath(); ctx.arc(cx - 3, cy - 20, 5, 0, Math.PI * 2); ctx.fill();
+        // Белоствольная берёза
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(cx - 1.8, cy - 13, 3.6, 14);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(cx - 1.8, cy - 9, 2, 1.5); ctx.fillRect(cx, cy - 5, 1.8, 1.5);
+        ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(cx, cy - 18, 9.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#86efac'; ctx.beginPath(); ctx.arc(cx - 3, cy - 21, 5.5, 0, Math.PI * 2); ctx.fill();
       } else {
-        // Дуб
-        ctx.fillStyle = '#78350f'; ctx.fillRect(cx - 2.5, cy - 11, 5, 12);
-        ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.arc(cx - 4, cy - 15, 7, 0, Math.PI * 2); ctx.arc(cx + 5, cy - 14, 7, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(cx, cy - 20, 8, 0, Math.PI * 2); ctx.fill();
+        // Пышный дуб
+        ctx.fillStyle = '#78350f'; ctx.fillRect(cx - 2.5, cy - 12, 5, 13);
+        ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.arc(cx - 5, cy - 16, 7.5, 0, Math.PI * 2); ctx.arc(cx + 5, cy - 15, 7.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(cx, cy - 21, 8.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#86efac'; ctx.beginPath(); ctx.arc(cx - 2, cy - 24, 4.5, 0, Math.PI * 2); ctx.fill();
       }
     } else if (t === 'sand' && hash === 7) {
       // Пальма на пляже
@@ -1087,11 +1097,11 @@ export class CityEngine {
       [[-10, -4], [10, -3], [-8, -11], [9, -10], [0, -13]].forEach(([dx, dy]) => {
         ctx.beginPath(); ctx.moveTo(cx + 6, cy - 20); ctx.quadraticCurveTo(cx + 6 + dx * 0.6, cy - 24 + dy * 0.5, cx + 6 + dx, cy - 18 + dy); ctx.stroke();
       });
-    } else if (t === 'park' && hash === 9) {
+    } else if ((t === 'park' || t === 'grass') && hash === 9) {
       // Цветочная клумба
       const cx = (p1.x + p3.x) / 2, cy = (p1.y + p3.y) / 2 - elev;
       ['#f43f5e', '#facc15', '#c084fc', '#38bdf8'].forEach((fc, idx) => {
-        ctx.fillStyle = fc; ctx.beginPath(); ctx.arc(cx - 5 + idx * 3.5, cy - 2 + (idx % 2) * 3, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = fc; ctx.beginPath(); ctx.arc(cx - 5 + idx * 3.5, cy - 2 + (idx % 2) * 3, 2.3, 0, Math.PI * 2); ctx.fill();
       });
     }
   }
@@ -1148,11 +1158,16 @@ export class CityEngine {
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y - elev); ctx.lineTo(p2.x, p2.y - elev);
       ctx.lineTo(p3.x, p3.y - elev); ctx.lineTo(p4.x, p4.y - elev); ctx.closePath();
-      ctx.fillStyle = hovered ? 'rgba(253, 224, 71, 0.28)' : 'rgba(134, 239, 172, 0.14)'; ctx.fill();
-      // Деревянный заборчик / живая изгородь по периметру
-      ctx.strokeStyle = hovered ? '#fde047' : '#92400e';
-      ctx.lineWidth = hovered ? 2.6 : 2.2;
-      ctx.setLineDash([6, 3]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = hovered ? 'rgba(253, 224, 71, 0.30)' : 'rgba(134, 239, 172, 0.16)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.2; ctx.stroke();
+
+      // Объёмная 3D живая изгородь ИЛИ деревянный заборчик по заднему периметру (как в image_0.png!)
+      const isHedge = (p.x + p.y) % 2 === 0;
+      const fh = isHedge ? 9 : 7;
+      ctx.fillStyle = isHedge ? '#15803d' : '#a16207';
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y - elev); ctx.lineTo(p2.x, p2.y - elev); ctx.lineTo(p2.x, p2.y - elev - fh); ctx.lineTo(p1.x, p1.y - elev - fh); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = isHedge ? '#166534' : '#854d0e';
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y - elev); ctx.lineTo(p4.x, p4.y - elev); ctx.lineTo(p4.x, p4.y - elev - fh); ctx.lineTo(p1.x, p1.y - elev - fh); ctx.closePath(); ctx.fill();
 
       const c = this.gridToWorld(p.x + 1, p.y + 1);
       const cy = c.y - elev;
@@ -1162,21 +1177,21 @@ export class CityEngine {
       ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.moveTo(c.x + 1, cy - 11); ctx.lineTo(c.x + 5, cy - 2); ctx.lineTo(c.x - 3, cy - 2); ctx.closePath(); ctx.fill();
 
       // Парящий объёмный 3D-ценник
-      const bob = Math.sin(this._t * 3.2 + p.x) * 3;
-      const py = cy - 24 + bob;
+      const bob = Math.sin(this._t * 3.0 + p.x) * 2.5;
+      const py = cy - 22 + bob;
       ctx.save();
       ctx.fillStyle = hovered ? '#22c55e' : 'rgba(15, 23, 42, 0.88)';
-      ctx.strokeStyle = hovered ? '#fef08a' : 'rgba(56, 189, 248, 0.65)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.roundRect(c.x - 34, py - 11, 68, 20, 8); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('🏷️ ' + p.price + ' DC', c.x, py + 3);
+      ctx.strokeStyle = hovered ? '#fef08a' : 'rgba(255, 255, 255, 0.25)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.roundRect(c.x - 32, py - 10, 64, 19, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fde047'; ctx.font = 'bold 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('🏷️ ' + p.price, c.x, py + 3);
       ctx.restore();
       return;
     }
-    const h = 24 + (p.level || 1) * 14;
+    const h = 26 + (p.level || 1) * 15;
     const label = (BIZ_EMOJI[p.bldType] || '🏡') + ' ' + (p.title || (p.owner ? p.owner.nick : 'Дом'));
-    this._drawIsoBox(ctx, p.x + 0.1, p.y + 0.1, 1.8, 1.8, h, p.wallColor || '#f8fafc', p.roofColor || '#e11d48', label, hovered, lit, p.level || 1, elev, { roofProps: true });
+    this._drawIsoBox(ctx, p.x + 0.1, p.y + 0.1, 1.8, 1.8, h, p.wallColor || '#f8fafc', p.roofColor || '#c2410c', label, hovered, lit, p.level || 1, elev, { roofProps: true });
   }
 
   _drawIsoBox(ctx, gx, gy, gw, gh, height, wall, roof, label, hovered, lit, floors, elev, extra = {}) {
@@ -1281,6 +1296,21 @@ export class CityEngine {
       const g = ctx.createRadialGradient(c.x, cy - 28, 1, c.x, cy - 28, 32);
       g.addColorStop(0, 'rgba(253,224,71,0.52)'); g.addColorStop(1, 'rgba(253,224,71,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, cy - 28, 32, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  _drawStreetProp(ctx, gx, gy, elev, kind) {
+    const c = this.gridToWorld(gx, gy);
+    const cy = c.y - elev;
+    if (kind === 'hydrant') {
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(c.x - 2.5, cy - 9, 5, 9);
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(c.x, cy - 9, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(c.x - 4, cy - 7, 8, 2);
+    } else {
+      // Деревянная скамейка
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(c.x, cy + 1, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#78350f'; ctx.fillRect(c.x - 8, cy - 5, 16, 4);
+      ctx.fillStyle = '#b45309'; ctx.fillRect(c.x - 8, cy - 9, 16, 3);
     }
   }
 
